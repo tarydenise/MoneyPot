@@ -1,0 +1,33 @@
+# Claude Code files (stay on this laptop)
+CLAUDE.md
+docs/
+
+# Packages and local settings
+node_modules/
+.env
+.env.local
+*.local
+
+# Build output
+dist
+dist-ssr
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Editor and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.sw?
+
+# Convex AI helper files (added by npx convex dev)
+AGENTS.md
+.agents/
+.claude/
+skills-lock.json
+convex/_generated/ai/
