@@ -9,7 +9,16 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as demo from "../demo.js";
+import type * as demoActions from "../demoActions.js";
 import type * as http from "../http.js";
+import type * as lib_clock from "../lib/clock.js";
+import type * as lib_inviteCode from "../lib/inviteCode.js";
+import type * as lib_seedAccounts from "../lib/seedAccounts.js";
+import type * as lib_stripeSeed from "../lib/stripeSeed.js";
+import type * as lib_time from "../lib/time.js";
+import type * as seed from "../seed.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -19,7 +28,16 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  demo: typeof demo;
+  demoActions: typeof demoActions;
   http: typeof http;
+  "lib/clock": typeof lib_clock;
+  "lib/inviteCode": typeof lib_inviteCode;
+  "lib/seedAccounts": typeof lib_seedAccounts;
+  "lib/stripeSeed": typeof lib_stripeSeed;
+  "lib/time": typeof lib_time;
+  seed: typeof seed;
+  users: typeof users;
 }>;
 
 /**

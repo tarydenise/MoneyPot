@@ -1,0 +1,18 @@
+import { ConvexError } from 'convex/values'
+
+// Server error codes (ConvexError data) to translation keys.
+const CODES: Record<string, string> = {
+  NAME_INVALID: 'errors.nameInvalid',
+  NOT_SIGNED_IN: 'errors.notSignedIn',
+  NOT_ADMIN: 'errors.notAdmin',
+  MINUTES_INVALID: 'errors.minutesInvalid',
+}
+
+/** The translation key for an error from a Convex call. */
+export function errorKey(error: unknown, fallback = 'errors.generic'): string {
+  if (error instanceof ConvexError) {
+    const code = (error.data as { code?: string } | undefined)?.code
+    if (code !== undefined && CODES[code] !== undefined) return CODES[code]
+  }
+  return fallback
+}

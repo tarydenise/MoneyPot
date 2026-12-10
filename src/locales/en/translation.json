@@ -1,6 +1,64 @@
 {
-  "placeholder": {
-    "title": "MoneyPot",
-    "message": "Save together, one round at a time. The app is being set up."
+  "app": {
+    "name": "MoneyPot",
+    "tagline": "Save together, one round at a time.",
+    "loading": "Loading…"
+  },
+  "home": {
+    "signUp": "Sign up",
+    "logIn": "Log in"
+  },
+  "auth": {
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters.",
+    "signUpTitle": "Create your account",
+    "signUpButton": "Sign up",
+    "signingUp": "Signing up…",
+    "haveAccount": "Already have an account?",
+    "logInTitle": "Log in",
+    "logInButton": "Log in",
+    "loggingIn": "Logging in…",
+    "noAccount": "New to MoneyPot?",
+    "logOut": "Log out"
+  },
+  "errors": {
+    "nameInvalid": "Enter your name (up to 50 characters).",
+    "passwordShort": "Your password needs at least 8 characters.",
+    "signUpFailed": "We couldn't create that account. The email may already be in use.",
+    "logInFailed": "That email and password don't match an account.",
+    "notSignedIn": "Please log in again.",
+    "notAdmin": "Only the demo admin can do that.",
+    "minutesInvalid": "Enter a whole number of minutes from 1 to 1,440.",
+    "generic": "Something went wrong. Please try again."
+  },
+  "dashboard": {
+    "greeting": "Hi, {{name}}",
+    "wallet": "Wallet",
+    "myGroups": "My groups",
+    "noGroups": "You're not in any groups yet.",
+    "clock": "MoneyPot time",
+    "nextT": "T (payout deadline time): {{time}}"
+  },
+  "groupStatus": {
+    "joining": "Joining",
+    "active": "Active",
+    "completed": "Completed",
+    "cancelled": "Cancelled"
+  },
+  "demo": {
+    "menu": "Demo menu",
+    "resetTitle": "Reset Demo",
+    "resetHelp": "Re-seeds all data, keeps Ava, Ben and Casey, deletes every other account, sets the clock back to the server's time, and sets T a chosen number of minutes ahead.",
+    "minutesLabel": "Minutes until T",
+    "resetButton": "Reset Demo",
+    "confirmTitle": "Reset the demo?",
+    "confirmBody_one": "All data goes back to the seed, every account except Ava's and Ben's is deleted, and T is set {{count}} minute from now.",
+    "confirmBody_other": "All data goes back to the seed, every account except Ava's and Ben's is deleted, and T is set {{count}} minutes from now.",
+    "confirm": "Reset",
+    "cancel": "Cancel",
+    "resetting": "Resetting…",
+    "resetDone": "Demo reset. T is {{time}}."
   }
 }

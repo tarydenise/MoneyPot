@@ -1,1 +1,15 @@
 @import "tailwindcss";
+
+/* MoneyPot colors (build spec section 6). */
+@theme {
+  --color-teal-dark: #0e3b43;
+  --color-gold: #f7c95e;
+  --color-aqua: #e2f4f1;
+  --color-outline: #9cc3bd;
+  --color-teal-tag: #5e9a93;
+  --color-error: #c92a2a;
+}
+
+body {
+  @apply bg-aqua text-teal-dark;
+}
