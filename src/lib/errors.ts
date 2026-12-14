@@ -6,6 +6,7 @@ const CODES: Record<string, string> = {
   NOT_SIGNED_IN: 'errors.notSignedIn',
   NOT_ADMIN: 'errors.notAdmin',
   MINUTES_INVALID: 'errors.minutesInvalid',
+  STRIPE_FAILED: 'errors.stripeFailed',
 }
 
 /** The translation key for an error from a Convex call. */

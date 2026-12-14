@@ -31,6 +31,7 @@
     "notSignedIn": "Please log in again.",
     "notAdmin": "Only the demo admin can do that.",
     "minutesInvalid": "Enter a whole number of minutes from 1 to 1,440.",
+    "stripeFailed": "Stripe couldn't finish the reset, so no MoneyPot data changed. Please try again.",
     "generic": "Something went wrong. Please try again."
   },
   "dashboard": {

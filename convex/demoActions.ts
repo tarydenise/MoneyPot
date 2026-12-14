@@ -5,7 +5,7 @@ import { ConvexError, v } from 'convex/values'
 import { internal } from './_generated/api'
 import { action, internalAction, type ActionCtx } from './_generated/server'
 import { RESET_MINUTES_MAX, RESET_MINUTES_MIN, SEED_ACCOUNTS, SEED_PASSWORD } from './lib/seedAccounts'
-import { prepareSeedStripe } from './lib/stripeSeed'
+import { prepareSeedStripe, type SeedStripeResult } from './lib/stripeSeed'
 
 function checkMinutes(minutes: number) {
   if (!Number.isInteger(minutes) || minutes < RESET_MINUTES_MIN || minutes > RESET_MINUTES_MAX) {
@@ -18,9 +18,17 @@ function checkMinutes(minutes: number) {
 async function runReset(ctx: ActionCtx, minutes: number): Promise<{ tAt: number }> {
   const { ava, ben } = await ctx.runQuery(internal.demo.getSeedAccounts, {})
   if (ava === null || ben === null) {
-    throw new Error('Ava and Ben must exist before a reset. Run demo:seedFirstRun first.')
+    throw new Error('Ava and Ben must exist before a reset. Run demoActions:seedFirstRun first.')
   }
-  const stripe = await prepareSeedStripe({ ava, ben })
+  let stripe: SeedStripeResult
+  try {
+    stripe = await prepareSeedStripe({ ava, ben })
+  } catch (error) {
+    // Stops the reset before any MoneyPot data changes. The real error goes to
+    // the Convex logs; the screen shows the translated STRIPE_FAILED message.
+    console.error('Reset stopped: Stripe failed.', error)
+    throw new ConvexError({ code: 'STRIPE_FAILED' })
+  }
   return await ctx.runMutation(internal.seed.reseed, {
     minutes,
     ava: { userId: ava.userId, ...stripe.ava },

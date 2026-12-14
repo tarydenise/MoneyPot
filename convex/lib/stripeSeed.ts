@@ -45,11 +45,20 @@ async function ensureCustomer(stripe: Stripe, person: SeedPerson): Promise<strin
   return created.id
 }
 
-// Leaves the customer with exactly one saved card, the 0077 card.
+// Every card saved on the customer at Stripe, across all pages.
+async function listCards(stripe: Stripe, customerId: string): Promise<Stripe.PaymentMethod[]> {
+  const cards: Stripe.PaymentMethod[] = []
+  for await (const pm of stripe.customers.listPaymentMethods(customerId, { type: 'card', limit: 100 })) {
+    cards.push(pm)
+  }
+  return cards
+}
+
+// Leaves the customer with exactly one saved card, the 0077 card. Throws if
+// Stripe refuses a step, or if any other card is still there afterwards.
 async function ensureOnly0077Card(stripe: Stripe, customerId: string): Promise<SeedCard> {
-  const cards = await stripe.customers.listPaymentMethods(customerId, { type: 'card', limit: 100 })
   let keep: Stripe.PaymentMethod | undefined
-  for (const pm of cards.data) {
+  for (const pm of await listCards(stripe, customerId)) {
     if (keep === undefined && pm.card?.last4 === '0077') {
       keep = pm
     } else {
@@ -68,6 +77,11 @@ async function ensureOnly0077Card(stripe: Stripe, customerId: string): Promise<S
       throw new Error(`Saving the 0077 card failed (${setup.status})`)
     }
     keep = await stripe.paymentMethods.retrieve(setup.payment_method)
+  }
+  const left = await listCards(stripe, customerId)
+  if (left.length !== 1 || left[0].id !== keep.id || left[0].card?.last4 !== '0077') {
+    const found = left.map((pm) => `${pm.id} (${pm.card?.last4})`).join(', ') || 'none'
+    throw new Error(`Stripe customer ${customerId} should have only the 0077 card. Cards found: ${found}`)
   }
   return {
     stripePaymentMethodId: keep.id,

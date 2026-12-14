@@ -10,17 +10,22 @@ import { mountainMinuteOfDay } from './lib/time'
 const modules = import.meta.glob('./**/*.ts')
 
 // Stripe is replaced: the fake keeps any customer it's given, always returns
-// one 0077 card, and gives each seed charge a new ID.
+// one 0077 card, and gives each seed charge a new ID. A test can make it fail.
+// The real Stripe steps are tested in stripeSeed.test.ts.
+const stripeFake = vi.hoisted(() => ({ fails: false }))
 vi.mock('./lib/stripeSeed', () => {
   let charges = 0
   const card = (who: string) => ({ stripePaymentMethodId: `pm_${who}_0077`, brand: 'visa', last4: '0077' })
   return {
     SEED_CHARGE_CENTS: 25_000,
-    prepareSeedStripe: async (people: { ava: { stripeCustomerId?: string }; ben: { stripeCustomerId?: string } }) => ({
-      ava: { stripeCustomerId: people.ava.stripeCustomerId ?? 'cus_ava', card: card('ava') },
-      ben: { stripeCustomerId: people.ben.stripeCustomerId ?? 'cus_ben', card: card('ben') },
-      seedChargeId: `pi_seed_${++charges}`,
-    }),
+    prepareSeedStripe: async (people: { ava: { stripeCustomerId?: string }; ben: { stripeCustomerId?: string } }) => {
+      if (stripeFake.fails) throw new Error('Stripe is down')
+      return {
+        ava: { stripeCustomerId: people.ava.stripeCustomerId ?? 'cus_ava', card: card('ava') },
+        ben: { stripeCustomerId: people.ben.stripeCustomerId ?? 'cus_ben', card: card('ben') },
+        seedChargeId: `pi_seed_${++charges}`,
+      }
+    },
   }
 })
 
@@ -40,6 +45,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  stripeFake.fails = false
 })
 
 type T = TestConvex<typeof schema>
@@ -379,6 +385,36 @@ describe('Reset Demo', () => {
     expect(left.wallets.some((w) => w.userId === sela)).toBe(false)
   })
 
+  test("a deleted account's browser gets no user, so the app signs it out", async () => {
+    const t = await firstSeed()
+    const { ava } = await seededUsers(t)
+    const { as } = await loggedIn(t, ava._id)
+    const { as: asSela } = await loggedIn(t, await addSela(t))
+    expect(await asSela.query(api.users.me)).toMatchObject({ name: 'Sela' })
+
+    await as.action(api.demoActions.resetDemo, { minutes: 30 })
+
+    expect(await asSela.query(api.users.me)).toBeNull()
+    expect(await as.query(api.users.me)).toMatchObject({ name: 'Ava' })
+  })
+
+  test('a Stripe failure is reported and logged, and no MoneyPot data changes', async () => {
+    const t = await firstSeed()
+    const { ava } = await seededUsers(t)
+    const { as } = await loggedIn(t, ava._id)
+    const sela = await addSela(t)
+    const before = await familySavings(t)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    stripeFake.fails = true
+
+    await expect(as.action(api.demoActions.resetDemo, { minutes: 5 })).rejects.toThrow(/STRIPE_FAILED/)
+
+    expect(log.mock.calls.flat().map(String).join(' ')).toContain('Stripe is down')
+    log.mockRestore()
+    expect(await familySavings(t)).toEqual(before)
+    expect(await t.run(async (ctx) => ctx.db.get('users', sela))).not.toBeNull()
+  })
+
   test('resetting twice gives the same data, with no duplicates', async () => {
     const t = await firstSeed()
     const { ava } = await seededUsers(t)
@@ -471,5 +507,33 @@ describe('sign-up', () => {
     }))
     expect(result.users).toMatchObject([{ name: 'Sela', email: 'sela@example.com' }])
     expect(result.wallets).toMatchObject([{ userId: result.users[0]._id, balanceCents: 0 }])
+  })
+  const signUpAs = async (t: T, name: string) =>
+    await t.action(api.auth.signIn, {
+      provider: 'password',
+      params: { flow: 'signUp', name, email: 'sela@example.com', password: 'moneypot' },
+    })
+  const userNames = async (t: T) =>
+    await t.run(async (ctx) => (await ctx.db.query('users').collect()).map((u) => u.name))
+
+  test.each([
+    ['blank', ''],
+    ['spaces-only', '     '],
+    ['51-character', 'a'.repeat(51)],
+  ])('a %s name is rejected and no account is made', async (_label, name) => {
+    await useThrowawaySigningKey()
+    const t = convexTest(schema, modules)
+    await expect(signUpAs(t, name)).rejects.toThrow(/NAME_INVALID/)
+    expect(await userNames(t)).toEqual([])
+  })
+
+  test.each([
+    ['1-character', 'a'],
+    ['50-character', 'a'.repeat(50)],
+  ])('a %s name is accepted', async (_label, name) => {
+    await useThrowawaySigningKey()
+    const t = convexTest(schema, modules)
+    await signUpAs(t, name)
+    expect(await userNames(t)).toEqual([name])
   })
 })
