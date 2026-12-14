@@ -6,9 +6,13 @@ import { deliver, payByCard, resetStripe, stripeState } from './fakeStripe.setup
 import {
   addUser,
   createByCard,
+  createByWallet,
   details,
   expectWalletsAddUp,
+  finishJobs,
+  joinByWallet,
   newTest,
+  openJoin,
   paymentIntentOf,
   readAll,
   walletOf,
@@ -140,5 +144,119 @@ describe('a late security deposit for a new group', () => {
     const { groups, cardPayments } = await readAll(t)
     expect(groups.map((g) => g.name)).toEqual(['Demo Group'])
     expect(cardPayments.map((p) => p.status)).toEqual(['succeeded', 'open'])
+  })
+})
+
+// Build check 1. Ben pays by card for a place that Casey just took.
+async function lastPlace() {
+  const t = newTest()
+  const ava = await addUser(t, 'Ava', 50_000)
+  const ben = await addUser(t, 'Ben')
+  const casey = await addUser(t, 'Casey', 50_000)
+  const group = await createByWallet(ava, { memberCount: 2 })
+  return { t, ava, ben, casey, group, payment: await openJoin(t, ben, group) }
+}
+
+async function expectBenRefunded({ t, ben, group, payment }: Awaited<ReturnType<typeof lastPlace>>) {
+  expect((await ben.as.query(api.payments.status, { cardPaymentId: payment.cardPaymentId }))!.outcome).toBe('toWallet')
+  expect(await walletOf(t, ben)).toBe(5_000)
+  expect(await ben.as.query(api.groups.page, { groupId: group.groupId })).toBeNull()
+  const { entries, deposits } = await readAll(t)
+  expect(deposits.some((d) => d.userId === ben.userId)).toBe(false)
+  const late = entries.filter((e) => e.cardPaymentId === payment.cardPaymentId)
+  expect(late.map((e) => [e.kind, e.fromKind, e.toKind, e.amountCents, e.groupId])).toEqual([
+    ['securityDeposit', 'card', 'securityDeposit', 5_000, undefined],
+    ['refund', 'securityDeposit', 'wallet', 5_000, undefined],
+  ])
+  await expectWalletsAddUp(t)
+}
+
+describe('build check 1: a late card security deposit for a group that just filled', () => {
+  test("paid before the start's cancel reaches Stripe: the money goes to Ben's wallet, and he isn't added", async () => {
+    const s = await lastPlace()
+    payByCard(s.payment.paymentIntentId)
+    await joinByWallet(s.casey, s.group)
+    await finishJobs(s.t)
+    await expectBenRefunded(s)
+    // The webhook arriving afterwards changes nothing.
+    await deliver(s.t, s.payment.paymentIntentId)
+    await expectBenRefunded(s)
+    // Nobody in the group sees Ben in the ledger.
+    const page = (await s.ava.as.query(api.groups.page, { groupId: s.group.groupId }))!
+    expect(page.status).toBe('active')
+    expect(page.ledger.map((e) => e.name)).toEqual(['Casey', 'Ava'])
+  })
+
+  test('the webhook arriving first gives the same result', async () => {
+    const s = await lastPlace()
+    payByCard(s.payment.paymentIntentId)
+    await joinByWallet(s.casey, s.group)
+    await deliver(s.t, s.payment.paymentIntentId)
+    await finishJobs(s.t)
+    await expectBenRefunded(s)
+  })
+
+  test('not paid yet: the payment is cancelled at Stripe, with no charge', async () => {
+    const s = await lastPlace()
+    await joinByWallet(s.casey, s.group)
+    await finishJobs(s.t)
+    expect(stripeState.payments.get(s.payment.paymentIntentId)!.status).toBe('canceled')
+    expect(await s.ben.as.query(api.payments.status, { cardPaymentId: s.payment.cardPaymentId })).toMatchObject({ status: 'cancelled' })
+    expect(await walletOf(s.t, s.ben)).toBe(0)
+  })
+
+  test('two cards paid for the last place: the first recorded joins, the other goes to the wallet', async () => {
+    const s = await lastPlace()
+    const dana = await addUser(s.t, 'Dana')
+    const danaPayment = await openJoin(s.t, dana, s.group)
+    payByCard(s.payment.paymentIntentId)
+    payByCard(danaPayment.paymentIntentId)
+    await deliver(s.t, danaPayment.paymentIntentId)
+    await deliver(s.t, s.payment.paymentIntentId)
+    await finishJobs(s.t)
+    await expectBenRefunded(s)
+    expect(await walletOf(s.t, dana)).toBe(0)
+    expect((await dana.as.query(api.groups.page, { groupId: s.group.groupId }))!.members).toHaveLength(2)
+  })
+
+  test('a group that starts while the card form is opening: the new payment is cancelled', async () => {
+    const t = newTest()
+    const ava = await addUser(t, 'Ava', 50_000)
+    const ben = await addUser(t, 'Ben')
+    const casey = await addUser(t, 'Casey', 50_000)
+    const group = await createByWallet(ava, { memberCount: 2 })
+    await ben.as.mutation(api.invites.enterCode, { code: group.code })
+    stripeState.duringCreate = () => joinByWallet(casey, group)
+    await expect(ben.as.action(api.paymentsActions.openJoin, { groupId: group.groupId })).rejects.toThrow('GROUP_NOT_JOINING')
+    expect([...stripeState.payments.values()].map((p) => p.status)).toEqual(['canceled'])
+  })
+})
+
+describe('other late security deposits for joining', () => {
+  test('already a member (paid from the wallet in another tab): the card money goes to the wallet', async () => {
+    const t = newTest()
+    const ava = await addUser(t, 'Ava', 50_000)
+    const ben = await addUser(t, 'Ben', 15_000)
+    const group = await createByWallet(ava)
+    const { paymentIntentId } = await openJoin(t, ben, group)
+    payByCard(paymentIntentId)
+    await ben.as.mutation(api.invites.acceptWithWallet, { groupId: group.groupId })
+    await finishJobs(t)
+    expect(await walletOf(t, ben)).toBe(15_000)
+    expect((await readAll(t)).memberships).toHaveLength(2)
+    await expectWalletsAddUp(t)
+  })
+
+  test('declined in another tab: not added, and the money goes to the wallet', async () => {
+    const t = newTest()
+    const ava = await addUser(t, 'Ava', 50_000)
+    const ben = await addUser(t, 'Ben')
+    const group = await createByWallet(ava)
+    const { paymentIntentId } = await openJoin(t, ben, group)
+    payByCard(paymentIntentId)
+    await ben.as.mutation(api.invites.decline, { groupId: group.groupId })
+    await finishJobs(t)
+    expect(await walletOf(t, ben)).toBe(5_000)
+    expect((await readAll(t)).memberships).toHaveLength(1)
   })
 })

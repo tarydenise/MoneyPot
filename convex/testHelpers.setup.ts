@@ -98,3 +98,30 @@ export async function createByCard(t: T, user: TestUser, changes: Partial<GroupD
   const payment = await user.as.query(api.payments.status, { cardPaymentId })
   return { cardPaymentId, paymentIntentId, groupId: payment!.groupId!, outcome: payment!.outcome }
 }
+
+/** A Joining group the organizer paid for from their wallet. */
+export async function createByWallet(user: TestUser, changes: Partial<GroupDetails> = {}) {
+  const groupId = await user.as.mutation(api.groups.createWithWallet, { details: details(changes) })
+  const page = await user.as.query(api.groups.page, { groupId })
+  return { groupId, code: page!.inviteCode! }
+}
+
+export const enterCode = (user: TestUser, code: string) => user.as.mutation(api.invites.enterCode, { code })
+
+export async function joinByWallet(user: TestUser, group: { groupId: Id<'groups'>; code: string }) {
+  await enterCode(user, group.code)
+  await user.as.mutation(api.invites.acceptWithWallet, { groupId: group.groupId })
+}
+
+/** Enters the code and opens the card payment, without paying yet. */
+export async function openJoin(t: T, user: TestUser, group: { groupId: Id<'groups'>; code: string }) {
+  await enterCode(user, group.code)
+  const { cardPaymentId } = await user.as.action(api.paymentsActions.openJoin, { groupId: group.groupId })
+  return { cardPaymentId, paymentIntentId: await paymentIntentOf(t, cardPaymentId) }
+}
+
+/** Runs the jobs scheduled to start right away. */
+export async function finishJobs(t: T) {
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  await t.finishInProgressScheduledFunctions()
+}

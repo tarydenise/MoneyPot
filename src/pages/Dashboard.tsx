@@ -1,6 +1,6 @@
-import { useQuery } from 'convex/react'
+import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../../convex/_generated/api'
@@ -11,7 +11,9 @@ import Card from '../components/Card'
 import ChangingMoney from '../components/ChangingMoney'
 import DemoMenu from '../components/DemoMenu'
 import { PotOutline } from '../components/Icons'
+import Notice from '../components/Notice'
 import { OrganizerTag, StatusChip } from '../components/Tags'
+import { errorKey } from '../lib/errors'
 import { formatDateTime, formatDay, formatDollars, formatPayoutTime } from '../lib/format'
 
 export default function Dashboard() {
@@ -25,48 +27,154 @@ export default function Dashboard() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-3xl font-bold break-words">{t('dashboard.greeting', { name: me.name })}</h1>
+      <Notice />
 
-      <section className="panel-teal relative overflow-hidden rounded-3xl p-6 text-white sm:p-8">
-        <PotOutline className="absolute -top-4 -right-6 h-56 text-white/10" />
-        <div className="relative">
-          <h2 className="font-sans text-sm font-semibold tracking-widest text-outline uppercase">{t('dashboard.wallet')}</h2>
-          <p className="mt-2 font-display text-4xl font-bold sm:text-5xl">
-            <ChangingMoney cents={me.walletCents} />
-          </p>
-        </div>
-      </section>
+      <div className="grid items-start gap-5 lg:grid-cols-[2.3fr_1fr]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <section className="panel-teal relative overflow-hidden rounded-3xl p-6 text-white sm:p-8">
+            <PotOutline className="absolute -top-4 -right-6 h-56 text-white/10" />
+            <div className="relative">
+              <h2 className="font-sans text-sm font-semibold tracking-widest text-outline uppercase">
+                {t('dashboard.wallet')}
+              </h2>
+              <p className="mt-2 font-display text-4xl font-bold sm:text-5xl">
+                <ChangingMoney cents={me.walletCents} />
+              </p>
+            </div>
+          </section>
 
-      <Card className="w-full max-w-md">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-xl font-bold">{t('dashboard.createGroup')}</h2>
-          <Button variant="small" disabled={atLimit} onClick={() => void navigate('/groups/new')}>
-            {t('dashboard.create')}
-          </Button>
-        </div>
-        {atLimit && <p className="mt-2 text-sm">{t('errors.groupLimit')}</p>}
-      </Card>
+          <div className="grid gap-5 md:grid-cols-[1fr_1.6fr]">
+            <Card>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-xl font-bold">{t('dashboard.createGroup')}</h2>
+                <Button variant="small" disabled={atLimit} onClick={() => void navigate('/groups/new')}>
+                  {t('dashboard.create')}
+                </Button>
+              </div>
+              {atLimit && <p className="mt-2 text-sm">{t('errors.groupLimit')}</p>}
+            </Card>
+            <JoinGroup />
+          </div>
 
-      <Card>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xl font-bold">{t('dashboard.myGroups')}</h2>
-          <span className="text-muted">{t('dashboard.openGroups', { open: mine.openCount, limit: GROUP_LIMIT })}</span>
+          <Card>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-xl font-bold">{t('dashboard.myGroups')}</h2>
+              <span className="text-muted">
+                {t('dashboard.openGroups', { open: mine.openCount, limit: GROUP_LIMIT })}
+              </span>
+            </div>
+            {mine.groups.length === 0 ? (
+              <p className="mt-3">{t('dashboard.noGroups')}</p>
+            ) : (
+              <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {mine.groups.map((group) => (
+                  <li key={group.id} className="min-w-0">
+                    <GroupCard group={group} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
         </div>
-        {mine.groups.length === 0 ? (
-          <p className="mt-3">{t('dashboard.noGroups')}</p>
-        ) : (
-          <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {mine.groups.map((group) => (
-              <li key={group.id} className="min-w-0">
-                <GroupCard group={group} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+        <PendingInvites />
+      </div>
 
       <Clock offsetMs={me.clock.offsetMs} tAt={me.clock.tAt} />
       {me.isAdmin && <DemoMenu />}
     </div>
+  )
+}
+
+/** Join group: an invite code opens the group's details to review. */
+function JoinGroup() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const enterCode = useMutation(api.invites.enterCode)
+  const [code, setCode] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      const { groupId, isMember } = await enterCode({ code })
+      void navigate(isMember ? `/groups/${groupId}` : `/invites/${groupId}`)
+    } catch (err) {
+      setError(t(errorKey(err)))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <form onSubmit={onSubmit} className="flex flex-wrap items-center gap-3">
+        <label htmlFor="invite-code" className="font-display text-xl font-bold">
+          {t('dashboard.joinGroup')}
+        </label>
+        <div className="flex min-w-56 flex-1 items-center gap-2">
+          <input
+            id="invite-code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder={t('dashboard.codePlaceholder')}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            aria-invalid={error !== null}
+            className={`w-full min-w-0 rounded-xl border-2 border-dashed px-3 py-2 outline-none placeholder:text-muted focus:border-teal-dark ${
+              error === null ? 'border-teal-tag' : 'border-error bg-error-soft'
+            }`}
+          />
+          <Button type="submit" variant="small" disabled={busy || code.trim() === ''}>
+            {t('dashboard.join')}
+          </Button>
+        </div>
+      </form>
+      {error !== null && (
+        <p role="alert" className="mt-2 text-sm font-semibold text-error">
+          {error}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+function PendingInvites() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const invites = useQuery(api.invites.listMine)
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">{t('dashboard.invites')}</h2>
+        {invites !== undefined && invites.length > 0 && (
+          <span className="rounded-full bg-gold/30 px-3 py-0.5 font-semibold">{invites.length}</span>
+        )}
+      </div>
+      {invites !== undefined && invites.length === 0 && <p className="mt-3 text-muted">{t('dashboard.noInvites')}</p>}
+      <ul className="mt-3 flex flex-col gap-3">
+        {invites?.map((invite) => (
+          <li key={invite.groupId} className="flex items-center gap-3 rounded-2xl bg-aqua/60 p-3">
+            <Avatar name={invite.organizerName} />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold break-words">{invite.name}</p>
+              <p className="text-sm break-words text-muted">
+                {t('dashboard.inviteLine', {
+                  organizer: invite.organizerName,
+                  amount: formatDollars(invite.contributionCents),
+                  frequency: t(`frequency.${invite.frequency}`),
+                })}
+              </p>
+            </div>
+            <Button className="shrink-0" onClick={() => void navigate(`/invites/${invite.groupId}`)}>
+              {t('dashboard.review')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 
@@ -96,8 +204,10 @@ function GroupCard({ group }: { group: GroupSummary }) {
       </div>
       <p className="mt-1 text-muted">
         {t(`frequency.${group.frequency}`)} · {formatDollars(group.contributionCents)}
-        {group.status === 'joining' && ` · ${t('group.membersJoined', { joined: group.joinedCount, total: group.memberCount })}`}
-        {group.nextPayout !== null && ` · ${t('group.round', { round: group.nextPayout.round, total: group.memberCount })}`}
+        {group.status === 'joining' &&
+          ` · ${t('group.membersJoined', { joined: group.joinedCount, total: group.memberCount })}`}
+        {group.nextPayout !== null &&
+          ` · ${t('group.round', { round: group.nextPayout.round, total: group.memberCount })}`}
       </p>
       {group.status === 'joining' && (
         <>
@@ -106,7 +216,9 @@ function GroupCard({ group }: { group: GroupSummary }) {
         </>
       )}
       {group.nextPayout !== null && (
-        <p className="mt-3 text-sm text-muted">{t('group.payout', { time: formatPayoutTime(group.nextPayout.dueAt) })}</p>
+        <p className="mt-3 text-sm text-muted">
+          {t('group.payout', { time: formatPayoutTime(group.nextPayout.dueAt) })}
+        </p>
       )}
     </Link>
   )

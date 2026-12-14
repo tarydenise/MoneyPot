@@ -1,17 +1,22 @@
 import { useAuthActions } from '@convex-dev/auth/react'
 import { useQuery } from 'convex/react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet } from 'react-router'
 import { api } from '../../convex/_generated/api'
 import Avatar from './Avatar'
+import Button from './Button'
 import ChangingMoney from './ChangingMoney'
 import { PotLogo } from './Icons'
+import NotificationBell from './NotificationBell'
+import Popover from './Popover'
 
 /** The top bar over every logged-in screen. */
 export default function AppLayout() {
   const { t } = useTranslation()
   const { signOut } = useAuthActions()
   const me = useQuery(api.users.me)
+  const [accountOpen, setAccountOpen] = useState(false)
 
   return (
     <div className="min-h-screen">
@@ -35,16 +40,24 @@ export default function AppLayout() {
                 <span className="sr-only">{t('dashboard.wallet')} </span>
                 <ChangingMoney cents={me.walletCents} />
               </span>
-              <span className="flex items-center gap-2 rounded-full sm:bg-white/15 sm:pr-4">
-                <Avatar name={me.name} />
-                <span className="hidden max-w-32 truncate font-semibold sm:inline">{me.name}</span>
-              </span>
-              <button
-                onClick={() => void signOut()}
-                className="shrink-0 rounded-full border-2 border-outline px-3 py-1 text-sm font-semibold hover:bg-white/10"
+              <NotificationBell />
+              <Popover
+                open={accountOpen}
+                onOpenChange={setAccountOpen}
+                label={t('nav.account')}
+                buttonClassName="flex items-center gap-2 rounded-full hover:brightness-110 sm:bg-white/15 sm:pr-4"
+                button={
+                  <>
+                    <Avatar name={me.name} />
+                    <span className="hidden max-w-32 truncate font-semibold sm:inline">{me.name}</span>
+                  </>
+                }
               >
-                {t('nav.logOut')}
-              </button>
+                <p className="mb-3 font-semibold break-words">{me.name}</p>
+                <Button className="w-full" onClick={() => void signOut()}>
+                  {t('nav.logOut')}
+                </Button>
+              </Popover>
             </div>
           )}
         </div>

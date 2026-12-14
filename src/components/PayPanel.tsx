@@ -178,17 +178,24 @@ function CardForm({ amountCents, onConfirmed, onBusy }: CardFormProps) {
     const result = await stripe.confirmPayment({ elements, redirect: 'if_required' })
     setBusy(false)
     onBusy(false)
+    // The payment may have been finished or closed elsewhere, for example when
+    // the group started. The recording screen then shows what happened.
+    const status = result.error ? result.error.payment_intent?.status : 'succeeded'
+    if (status === 'succeeded' || status === 'canceled') onConfirmed()
     // A declined card leaves the payment open, so another card can be tried.
-    if (result.error) setError(result.error.message ?? t('pay.cardError'))
-    else onConfirmed()
+    else setError(result.error?.message ?? t('pay.cardError'))
   }
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <div className="rounded-2xl border-2 border-teal-dark bg-white p-5">
         <PaymentElement
-          // Cards only: these three can show even when only cards are allowed.
-          options={{ wallets: { link: 'never', applePay: 'never', googlePay: 'never' } }}
+          options={{
+            // Opens the card fields right away when there's no saved card.
+            layout: { type: 'tabs', defaultCollapsed: false },
+            // Cards only: these three can show even when only cards are allowed.
+            wallets: { link: 'never', applePay: 'never', googlePay: 'never' },
+          }}
           onReady={() => setReady(true)}
           onLoadError={() => setError(t('errors.paymentFailed'))}
         />

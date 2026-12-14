@@ -12,6 +12,7 @@ import CreateGroup from './pages/CreateGroup'
 import Dashboard from './pages/Dashboard'
 import Group from './pages/Group'
 import Home from './pages/Home'
+import Invite from './pages/Invite'
 import LogIn from './pages/LogIn'
 import SignUp from './pages/SignUp'
 
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/groups/new" element={<CreateGroup />} />
             <Route path="/groups/:groupId" element={<Group />} />
+            <Route path="/invites/:groupId" element={<Invite />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

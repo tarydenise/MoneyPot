@@ -54,48 +54,120 @@ async function withStripe<T>(run: (stripe: Stripe) => Promise<T>): Promise<T> {
   }
 }
 
+type OpenPayment = { id: Id<'cardPayments'>; stripePaymentIntentId: string }
+
+// Opens a security deposit payment, or reuses the one already open for the
+// same thing. Any other is cancelled, so a user has one open at a time.
+async function openDeposit<P extends OpenPayment>(
+  ctx: ActionCtx,
+  stripe: Stripe,
+  options: {
+    payer: Payer
+    amountCents: number
+    open: P[]
+    isSame: (payment: P) => boolean
+    save: (stripePaymentIntentId: string) => Promise<Id<'cardPayments'>>
+  },
+): Promise<OpenResult> {
+  const customer = await customerFor(ctx, stripe, options.payer)
+  let result: OpenResult | undefined
+  for (const old of options.open) {
+    const same = options.isSame(old)
+    if (same && result === undefined) {
+      const payment = await stripe.paymentIntents.retrieve(old.stripePaymentIntentId)
+      if (payment.status === 'requires_payment_method') {
+        result = { cardPaymentId: old.id, clientSecret: payment.client_secret! }
+        continue
+      }
+    }
+    // Already paid, and its webhook hasn't arrived yet.
+    const paid = (await closeAndRecord(ctx, stripe, old.stripePaymentIntentId)) === 'succeeded'
+    if (paid && same) return { cardPaymentId: old.id }
+  }
+  if (result === undefined) {
+    const payment = await openPayment(stripe, customer, options.amountCents, 'MoneyPot security deposit')
+    try {
+      result = { cardPaymentId: await options.save(payment.id), clientSecret: payment.client_secret! }
+    } catch (error) {
+      await closePayment(stripe, payment.id)
+      throw error
+    }
+  }
+  return { ...result, customerSessionClientSecret: await savedCardSession(stripe, customer) }
+}
+
+// Cancels a payment at Stripe and records it, or records it as paid if it
+// already succeeded.
+async function closeAndRecord(ctx: ActionCtx, stripe: Stripe, stripePaymentIntentId: string) {
+  const outcome = await closePayment(stripe, stripePaymentIntentId)
+  if (outcome === 'succeeded') await recordSuccess(ctx, stripe, stripePaymentIntentId)
+  else await ctx.runMutation(internal.payments.markCancelled, { stripePaymentIntentId })
+  return outcome
+}
+
 /**
  * Opens the security deposit payment for a new group. The group is created
- * only once the payment succeeds. A user has one such payment open at a time:
- * the same details reuse it, and changed details cancel it.
+ * only once the payment succeeds.
  */
 export const openCreate = action({
   args: { details: groupDetails },
   returns: openResult,
   handler: async (ctx, { details }): Promise<OpenResult> => {
     const { payer, open } = await ctx.runQuery(internal.payments.prepareCreate, { details })
-    return await withStripe(async (stripe) => {
-      const customer = await customerFor(ctx, stripe, payer)
-      let reused: OpenResult | undefined
-      for (const old of open) {
-        const payment = await stripe.paymentIntents.retrieve(old.stripePaymentIntentId)
-        const draft = old.groupDraft!
-        const same =
-          draft.name === details.name &&
-          draft.contributionCents === details.contributionCents &&
-          draft.frequency === details.frequency &&
-          draft.memberCount === details.memberCount
-        if (same && reused === undefined && payment.status === 'requires_payment_method') {
-          reused = { cardPaymentId: old.id, clientSecret: payment.client_secret! }
-        } else if ((await closePayment(stripe, old.stripePaymentIntentId)) === 'succeeded') {
-          // Already paid, and its webhook hasn't arrived yet.
-          await recordSuccess(ctx, stripe, old.stripePaymentIntentId)
-          if (same) return { cardPaymentId: old.id }
-        } else {
-          await ctx.runMutation(internal.payments.markCancelled, { stripePaymentIntentId: old.stripePaymentIntentId })
-        }
+    return await withStripe((stripe) =>
+      openDeposit(ctx, stripe, {
+        payer,
+        amountCents: details.contributionCents,
+        open,
+        isSame: ({ groupDraft }) =>
+          groupDraft !== undefined &&
+          groupDraft.name === details.name &&
+          groupDraft.contributionCents === details.contributionCents &&
+          groupDraft.frequency === details.frequency &&
+          groupDraft.memberCount === details.memberCount,
+        save: (stripePaymentIntentId) =>
+          ctx.runMutation(internal.payments.saveOpenCreate, { userId: payer.userId, stripePaymentIntentId, details }),
+      }),
+    )
+  },
+})
+
+/**
+ * Opens the security deposit payment for joining a group. The user becomes a
+ * member only once the payment succeeds.
+ */
+export const openJoin = action({
+  args: { groupId: v.id('groups') },
+  returns: openResult,
+  handler: async (ctx, { groupId }): Promise<OpenResult> => {
+    const { payer, open, amountCents } = await ctx.runQuery(internal.payments.prepareJoin, { groupId })
+    return await withStripe((stripe) =>
+      openDeposit(ctx, stripe, {
+        payer,
+        amountCents,
+        open,
+        isSame: () => true,
+        save: (stripePaymentIntentId) =>
+          ctx.runMutation(internal.payments.saveOpenJoin, { userId: payer.userId, stripePaymentIntentId, groupId }),
+      }),
+    )
+  },
+})
+
+/** Cancels open payments that are no longer needed. One failure doesn't stop the rest. */
+export const closeOpenPayments = internalAction({
+  args: { stripePaymentIntentIds: v.array(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { stripePaymentIntentIds }): Promise<null> => {
+    const stripe = stripeClient()
+    for (const id of stripePaymentIntentIds) {
+      try {
+        await closeAndRecord(ctx, stripe, id)
+      } catch (error) {
+        console.error(`Closing the card payment ${id} failed.`, error)
       }
-      if (reused === undefined) {
-        const payment = await openPayment(stripe, customer, details.contributionCents, 'MoneyPot security deposit')
-        const cardPaymentId = await ctx.runMutation(internal.payments.saveOpenCreate, {
-          userId: payer.userId,
-          stripePaymentIntentId: payment.id,
-          details,
-        })
-        reused = { cardPaymentId, clientSecret: payment.client_secret! }
-      }
-      return { ...reused, customerSessionClientSecret: await savedCardSession(stripe, customer) }
-    })
+    }
+    return null
   },
 })
 
@@ -107,7 +179,7 @@ export const openCreate = action({
 export const handleWebhook = internalAction({
   args: { body: v.string(), signature: v.string() },
   returns: v.boolean(),
-  handler: async (ctx, { body, signature }) => {
+  handler: async (ctx, { body, signature }): Promise<boolean> => {
     const secret = process.env.STRIPE_WEBHOOK_SECRET
     if (!secret) throw new Error('STRIPE_WEBHOOK_SECRET is not set on this Convex deployment')
     const stripe = stripeClient()

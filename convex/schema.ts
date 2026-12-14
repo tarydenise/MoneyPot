@@ -38,6 +38,7 @@ export const depositState = v.union(
   v.literal('refunded'),
   v.literal('returned'),
 )
+export const notificationKind = v.union(v.literal('memberJoined'), v.literal('inviteDeclined'), v.literal('groupCancelled'))
 export const cardPaymentStatus = v.union(
   v.literal('open'),
   v.literal('succeeded'),
@@ -298,11 +299,13 @@ export default defineSchema({
   // The text is built on screen from kind and params, so it's translated.
   notifications: defineTable({
     userId: v.id('users'),
-    kind: v.string(),
+    kind: notificationKind,
     params: v.record(v.string(), v.union(v.string(), v.number())),
     at: v.number(),
     readAt: v.optional(v.number()),
-  }).index('by_user', ['userId', 'at']),
+  })
+    .index('by_user', ['userId', 'at'])
+    .index('by_user_readAt', ['userId', 'readAt']),
 
   // Announcement Room chat and emoji bursts. Deleted when the room closes.
   roomMessages: defineTable({

@@ -25,7 +25,10 @@ Card payments need three Stripe values, all from the same sandbox:
 | `STRIPE_WEBHOOK_SECRET` | Each Convex deployment's environment variables. Dev and production have different ones. |
 | `VITE_STRIPE_PUBLISHABLE_KEY` | `.env.local` and Vercel. It's meant for the browser, so it isn't a secret. |
 
-- **Production:** in Stripe, add a webhook endpoint at `https://<production deployment>.convex.site/stripe/webhook` for the event `payment_intent.succeeded`. Its signing secret is production's `STRIPE_WEBHOOK_SECRET`.
+- **Production**, all three done on 2026-12-14:
+  1. Stripe has a webhook endpoint at `https://blessed-parrot-906.convex.site/stripe/webhook`, for the event `payment_intent.succeeded` only.
+  2. That endpoint's signing secret is `STRIPE_WEBHOOK_SECRET` in Convex production.
+  3. `VITE_STRIPE_PUBLISHABLE_KEY` is in Vercel (Production). Redeploy after changing it, because it's built into the page.
 - **Dev:** run the command below and keep it running while paying by card. It prints dev's `STRIPE_WEBHOOK_SECRET`.
 
 ```powershell

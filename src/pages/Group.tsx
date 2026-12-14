@@ -2,14 +2,16 @@ import { useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { api } from '../../convex/_generated/api'
 import Avatar from '../components/Avatar'
 import BackLink from '../components/BackLink'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import ChangingMoney from '../components/ChangingMoney'
+import ChangingText from '../components/ChangingText'
 import { PotOutline } from '../components/Icons'
+import Notice from '../components/Notice'
 import { OrganizerTag, StatusChip } from '../components/Tags'
 import { formatDay, formatDollars, formatMoney, formatPayoutTime } from '../lib/format'
 
@@ -18,9 +20,7 @@ type GroupPage = NonNullable<FunctionReturnType<typeof api.groups.page>>
 export default function Group() {
   const { t } = useTranslation()
   const { groupId = '' } = useParams()
-  const location = useLocation()
   const group = useQuery(api.groups.page, { groupId })
-  const notice = (location.state as { notice?: string } | null)?.notice
 
   if (group === undefined) return <p>{t('app.loading')}</p>
   return (
@@ -30,11 +30,7 @@ export default function Group() {
         <p>{t('group.notFound')}</p>
       ) : (
         <>
-          {notice !== undefined && (
-            <p role="status" className="rounded-2xl border-2 border-outline bg-white px-5 py-3 font-semibold">
-              {t(notice)}
-            </p>
-          )}
+          <Notice />
           <Header group={group} />
           <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.35fr_1fr]">
             <div className="flex min-w-0 flex-col gap-5">
@@ -69,7 +65,7 @@ function Header({ group }: { group: GroupPage }) {
           <Fact label={t('group.contribution')}>{formatDollars(group.contributionCents)}</Fact>
           <Fact label={t('group.frequency')}>{t(`frequency.${group.frequency}`)}</Fact>
           <Fact label={t('group.members')}>
-            {t('group.joinedOf', { joined: group.members.length, total: group.memberCount })}
+            <ChangingText value={t('group.joinedOf', { joined: group.members.length, total: group.memberCount })} />
           </Fact>
           <Fact label={t('group.deposit')}>{formatDollars(group.contributionCents)}</Fact>
         </dl>

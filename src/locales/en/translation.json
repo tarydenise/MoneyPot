@@ -37,7 +37,11 @@
     "memberCountInvalid": "Enter a member count this frequency allows.",
     "groupLimit": "You're already in 5 groups. You can create or join another when one is completed or cancelled.",
     "walletTooLow": "Your wallet balance is too low for this payment.",
-    "paymentFailed": "We couldn't open the card payment, so nothing was charged. Please try again."
+    "paymentFailed": "We couldn't open the card payment, so nothing was charged. Please try again.",
+    "inviteCodeInvalid": "That code doesn't work. Check it, or ask the organizer whether the group is still joining.",
+    "groupNotJoining": "This group isn't joining any more, so nothing was charged.",
+    "inviteGone": "This invite isn't open any more. Enter the code again to join.",
+    "alreadyMember": "You're already a member of this group."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
@@ -46,9 +50,16 @@
     "create": "Create",
     "myGroups": "My groups",
     "openGroups": "{{open}} of {{limit}} groups",
-    "noGroups": "You're not in any groups yet. Create one to get started.",
+    "noGroups": "You're not in any groups yet. Create one, or join one with an invite code.",
     "clock": "MoneyPot time",
-    "nextT": "T (payout deadline time): {{time}}"
+    "nextT": "T (payout deadline time): {{time}}",
+    "joinGroup": "Join group",
+    "join": "Join",
+    "codePlaceholder": "Enter invite code",
+    "invites": "Pending invites",
+    "noInvites": "No pending invites. Codes you enter show here until you accept or decline.",
+    "inviteLine": "{{organizer}} · {{amount}} · {{frequency}}",
+    "review": "Review"
   },
   "groupStatus": {
     "joining": "Joining",
@@ -72,7 +83,8 @@
   },
   "nav": {
     "dashboard": "Dashboard",
-    "logOut": "Log out"
+    "logOut": "Log out",
+    "account": "Your account"
   },
   "frequency": {
     "weekly": "Weekly",
@@ -119,7 +131,8 @@
     "toWalletTitle": "Your {{amount}} is in your wallet",
     "toWalletCreate": "Your card payment went through, but you're already in 5 groups, so the group wasn't created.",
     "toDashboard": "Go to dashboard",
-    "cardError": "Your card couldn't be charged. Please try again."
+    "cardError": "Your card couldn't be charged. Please try again.",
+    "toWalletJoin": "Your card payment went through, but you couldn't join the group any more, so you weren't added."
   },
   "group": {
     "notFound": "This group doesn't exist, or you're not a member.",
@@ -149,7 +162,8 @@
     "copied": "Copied",
     "share": "Share it outside MoneyPot.",
     "ledger": "Group ledger",
-    "history": "Group history"
+    "history": "Group history",
+    "joined": "You joined the group."
   },
   "money": {
     "securityDeposit": "Security deposit",
@@ -168,5 +182,22 @@
     "start": "Group started",
     "cancel": "Group cancelled",
     "announcement": "{{name}} received the pot"
+  },
+  "notifications": {
+    "bell": "Notifications, {{unread}} unread",
+    "title": "Notifications",
+    "empty": "Nothing yet.",
+    "memberJoined": "{{name}} joined {{group}}.",
+    "inviteDeclined": "{{name}} declined the invite to {{group}}.",
+    "groupCancelled": "{{group}} was cancelled. Your security deposit is back in your wallet."
+  },
+  "invite": {
+    "title": "You're invited to join",
+    "gone": "This invite isn't open any more. The group may have started or been cancelled.",
+    "depositAmount": "Joining takes a {{amount}} security deposit.",
+    "depositNote": "It covers one missed contribution and comes back after the final round if unused.",
+    "accept": "Accept and pay {{amount}}",
+    "decline": "Decline",
+    "declined": "Invite declined."
   }
 }

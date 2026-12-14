@@ -1,10 +1,13 @@
 import { ConvexError } from 'convex/values'
+import { internal } from '../_generated/api'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
+import { getClockSettings } from './clock'
 import { CANCEL_AFTER_DAYS, GROUP_LIMIT, groupDetailsProblem, type GroupDetails } from './groupRules'
 import { makeInviteCode } from './inviteCode'
 import { moveMoney } from './money'
-import { DAY_MS } from './time'
+import { notify } from './notify'
+import { DAY_MS, payoutDueAt } from './time'
 
 // The group rules shared by wallet and card payments, so both follow the
 // same path once the security deposit is paid.
@@ -72,6 +75,100 @@ export async function createGroup(
   })
   await addMember(ctx, groupId, organizerId, payment, at)
   return groupId
+}
+
+export async function getInvite(ctx: QueryCtx, groupId: Id<'groups'>, userId: Id<'users'>) {
+  return await ctx.db
+    .query('pendingInvites')
+    .withIndex('by_user_group', (q) => q.eq('userId', userId).eq('groupId', groupId))
+    .unique()
+}
+
+/**
+ * Why a user can't join a group right now, as an error code, or null. They
+ * need a pending invite: they entered the code and haven't declined.
+ */
+export async function joinProblem(ctx: QueryCtx, groupId: Id<'groups'>, userId: Id<'users'>) {
+  const group = await ctx.db.get('groups', groupId)
+  if (group === null || group.status !== 'joining') return 'GROUP_NOT_JOINING'
+  if ((await getMembership(ctx, groupId, userId)) !== null) return 'ALREADY_MEMBER'
+  if ((await getInvite(ctx, groupId, userId)) === null) return 'INVITE_GONE'
+  if (await isAtGroupLimit(ctx, userId)) return 'GROUP_LIMIT'
+  return null
+}
+
+/**
+ * Adds a member who accepted an invite, and starts the group when it reaches
+ * its member count. The caller has already checked joinProblem.
+ */
+export async function joinGroup(
+  ctx: MutationCtx,
+  groupId: Id<'groups'>,
+  user: Doc<'users'>,
+  payment: DepositPayment,
+  at: number,
+) {
+  await addMember(ctx, groupId, user._id, payment, at)
+  const invite = await getInvite(ctx, groupId, user._id)
+  if (invite !== null) await ctx.db.delete('pendingInvites', invite._id)
+  // For example a card form still open in another tab.
+  await closeCardDeposits(ctx, groupId, user._id)
+
+  const group = (await ctx.db.get('groups', groupId))!
+  await notify(ctx, group.organizerId, 'memberJoined', at, { name: user.name ?? '', group: group.name, groupId })
+  const members = await getMemberships(ctx, groupId)
+  if (members.length >= group.memberCount) await startGroup(ctx, groupId, at)
+}
+
+/**
+ * Sets a Joining group to Active with the members it has: the member count,
+ * and so the full pot and the rounds, become the actual ones. Every payout
+ * day is fixed now, and round 1's contributions open as Unpaid.
+ */
+export async function startGroup(ctx: MutationCtx, groupId: Id<'groups'>, at: number) {
+  const group = (await ctx.db.get('groups', groupId))!
+  const members = await getMemberships(ctx, groupId)
+  await ctx.db.patch('groups', groupId, { status: 'active', startedAt: at, memberCount: members.length })
+  await ctx.db.insert('groupHistory', { groupId, kind: 'start', at })
+
+  const { deadlineMinuteOfDay } = await getClockSettings(ctx)
+  for (let number = 1; number <= members.length; number++) {
+    const dueAt = payoutDueAt(at, group.frequency, number, deadlineMinuteOfDay)
+    const roundId = await ctx.db.insert('rounds', { groupId, number, dueAt })
+    if (number > 1) continue
+    for (const { userId } of members) {
+      await ctx.db.insert('contributions', { roundId, groupId, userId, status: 'unpaid', coveredByDeposit: false })
+    }
+  }
+  await endJoining(ctx, groupId)
+}
+
+// Once a group isn't Joining, its pending invites and open card security
+// deposits end too.
+async function endJoining(ctx: MutationCtx, groupId: Id<'groups'>) {
+  const invites = await ctx.db
+    .query('pendingInvites')
+    .withIndex('by_group', (q) => q.eq('groupId', groupId))
+    .collect()
+  for (const invite of invites) await ctx.db.delete('pendingInvites', invite._id)
+  await closeCardDeposits(ctx, groupId)
+}
+
+/**
+ * Cancels open card security deposits at Stripe, for a whole group or one
+ * user. One that already succeeded goes to the user's wallet.
+ */
+export async function closeCardDeposits(ctx: MutationCtx, groupId: Id<'groups'>, userId?: Id<'users'>) {
+  const open = await ctx.db
+    .query('cardPayments')
+    .withIndex('by_group_status', (q) => q.eq('groupId', groupId).eq('status', 'open'))
+    .collect()
+  const stripePaymentIntentIds = open
+    .filter((p) => p.purpose === 'securityDeposit' && (userId === undefined || p.userId === userId))
+    .map((p) => p.stripePaymentIntentId)
+  if (stripePaymentIntentIds.length > 0) {
+    await ctx.scheduler.runAfter(0, internal.paymentsActions.closeOpenPayments, { stripePaymentIntentIds })
+  }
 }
 
 /** Takes the security deposit and adds the member, with the join in group history. */

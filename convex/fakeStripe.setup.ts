@@ -22,6 +22,8 @@ export const stripeState = {
   nextId: 1,
   // Runs just before a cancel reaches Stripe, to test races.
   beforeCancel: undefined as undefined | ((id: string) => void),
+  // Runs while a new payment is being made at Stripe.
+  duringCreate: undefined as undefined | (() => Promise<unknown>),
 }
 
 export function resetStripe() {
@@ -29,6 +31,7 @@ export function resetStripe() {
   stripeState.customers = []
   stripeState.nextId = 1
   stripeState.beforeCancel = undefined
+  stripeState.duringCreate = undefined
   vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fake')
   vi.stubEnv('STRIPE_WEBHOOK_SECRET', WEBHOOK_SECRET)
 }
@@ -46,6 +49,7 @@ export class FakeStripe {
   customerSessions = { create: async () => ({ client_secret: 'cuss_secret' }) }
   paymentIntents = {
     create: async (params: { amount: number; customer?: string; allowed_payment_method_types?: string[] }) => {
+      await stripeState.duringCreate?.()
       const id = `pi_${stripeState.nextId++}`
       const payment: Payment = {
         id,

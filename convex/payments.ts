@@ -1,10 +1,10 @@
 import { getAuthUserId } from '@convex-dev/auth/server'
-import { v } from 'convex/values'
-import type { Doc } from './_generated/dataModel'
-import { internalMutation, internalQuery, query, type MutationCtx } from './_generated/server'
+import { ConvexError, v } from 'convex/values'
+import type { Doc, Id } from './_generated/dataModel'
+import { internalMutation, internalQuery, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { getNow } from './lib/clock'
 import { requireUser } from './lib/currentUser'
-import { checkCanCreate, createGroup, isAtGroupLimit } from './lib/groups'
+import { checkCanCreate, createGroup, isAtGroupLimit, joinGroup, joinProblem } from './lib/groups'
 import { moveMoney } from './lib/money'
 import { cardPaymentStatus, groupDetails } from './schema'
 
@@ -50,6 +50,55 @@ export const prepareCreate = internalQuery({
         .filter((p) => p.purpose === 'securityDeposit' && p.groupDraft !== undefined)
         .map((p) => ({ id: p._id, stripePaymentIntentId: p.stripePaymentIntentId, groupDraft: p.groupDraft })),
     }
+  },
+})
+
+/** The same for joining a group, with the security deposit it takes. */
+export const prepareJoin = internalQuery({
+  args: { groupId: v.id('groups') },
+  returns: v.object({ payer: v.object(payer), open: v.array(openPayment), amountCents: v.number() }),
+  handler: async (ctx, { groupId }) => {
+    const user = await requireUser(ctx)
+    await checkCanJoin(ctx, groupId, user._id)
+    const group = (await ctx.db.get('groups', groupId))!
+    const open = await ctx.db
+      .query('cardPayments')
+      .withIndex('by_group_status', (q) => q.eq('groupId', groupId).eq('status', 'open'))
+      .collect()
+    return {
+      payer: payerOf(user),
+      open: open
+        .filter((p) => p.purpose === 'securityDeposit' && p.userId === user._id)
+        .map((p) => ({ id: p._id, stripePaymentIntentId: p.stripePaymentIntentId })),
+      amountCents: group.contributionCents,
+    }
+  },
+})
+
+async function checkCanJoin(ctx: QueryCtx, groupId: Id<'groups'>, userId: Id<'users'>) {
+  const code = await joinProblem(ctx, groupId, userId)
+  if (code !== null) throw new ConvexError({ code })
+}
+
+/**
+ * Records a security deposit payment opened at Stripe for joining a group.
+ * Checks again, because the group may have started while Stripe answered.
+ */
+export const saveOpenJoin = internalMutation({
+  args: { userId: v.id('users'), stripePaymentIntentId: v.string(), groupId: v.id('groups') },
+  returns: v.id('cardPayments'),
+  handler: async (ctx, { userId, stripePaymentIntentId, groupId }) => {
+    await checkCanJoin(ctx, groupId, userId)
+    const group = (await ctx.db.get('groups', groupId))!
+    return await ctx.db.insert('cardPayments', {
+      userId,
+      stripePaymentIntentId,
+      purpose: 'securityDeposit',
+      amountCents: group.contributionCents,
+      status: 'open',
+      groupId,
+      createdAt: await getNow(ctx),
+    })
   },
 })
 
@@ -129,7 +178,7 @@ export const recordSucceeded = internalMutation({
 
 async function saveCard(
   ctx: MutationCtx,
-  userId: Doc<'users'>['_id'],
+  userId: Id<'users'>,
   card: { stripePaymentMethodId: string; brand: string; last4: string },
 ) {
   const cards = await ctx.db
@@ -149,6 +198,12 @@ async function settleSecurityDeposit(ctx: MutationCtx, payment: Doc<'cardPayment
   if (groupDraft !== undefined && !(await isAtGroupLimit(ctx, userId))) {
     const groupId = await createGroup(ctx, userId, groupDraft, { source: 'card', cardPaymentId }, at)
     await ctx.db.patch('cardPayments', cardPaymentId, { groupId, outcome: 'created' })
+    return
+  }
+  const user = await ctx.db.get('users', userId)
+  if (payment.groupId !== undefined && user !== null && (await joinProblem(ctx, payment.groupId, userId)) === null) {
+    await joinGroup(ctx, payment.groupId, user, { source: 'card', cardPaymentId }, at)
+    await ctx.db.patch('cardPayments', cardPaymentId, { outcome: 'joined' })
     return
   }
 

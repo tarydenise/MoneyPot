@@ -56,3 +56,15 @@ export const AlertIcon = ({ className }: { className?: string }) => (
     <path d="M12 7v6m0 4h.01" />
   </LineIcon>
 )
+
+export const BellIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className}>
+    <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 3 8H3c1-1 3-2 3-8Zm4 11a2 2 0 0 0 4 0" />
+  </LineIcon>
+)
+
+export const ShieldIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className}>
+    <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6Z" />
+  </LineIcon>
+)
