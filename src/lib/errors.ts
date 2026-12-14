@@ -14,6 +14,8 @@ const CODES: Record<string, string> = {
   WALLET_TOO_LOW: 'errors.walletTooLow',
   INVITE_CODE_INVALID: 'errors.inviteCodeInvalid',
   GROUP_NOT_JOINING: 'errors.groupNotJoining',
+  NOT_ORGANIZER: 'errors.notOrganizer',
+  NOT_ENOUGH_MEMBERS: 'errors.notEnoughMembers',
   INVITE_GONE: 'errors.inviteGone',
   ALREADY_MEMBER: 'errors.alreadyMember',
   PAYMENT_FAILED: 'errors.paymentFailed',

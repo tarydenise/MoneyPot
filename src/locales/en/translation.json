@@ -40,6 +40,8 @@
     "paymentFailed": "We couldn't open the card payment, so nothing was charged. Please try again.",
     "inviteCodeInvalid": "That code doesn't work. Check it, or ask the organizer whether the group is still joining.",
     "groupNotJoining": "This group isn't joining any more, so nothing was charged.",
+    "notOrganizer": "Only the organizer can do that.",
+    "notEnoughMembers": "A group needs at least 2 members to start.",
     "inviteGone": "This invite isn't open any more. Enter the code again to join.",
     "alreadyMember": "You're already a member of this group."
   },
@@ -164,6 +166,20 @@
     "ledger": "Group ledger",
     "history": "Group history",
     "joined": "You joined the group."
+  },
+  "organizer": {
+    "title": "Organizer Settings",
+    "about": "About {{action}}",
+    "closeJoining": "Close joining",
+    "closeJoiningTip": "Starts the group now with {{members}} members: full pot {{fullPot}}, {{members}} rounds.",
+    "closeJoiningMin": "Starts the group early. It needs at least {{min}} members.",
+    "started": "Group started. Nobody else can join.",
+    "cancelGroup": "Cancel group",
+    "cancelGroupTip": "Ends the group and refunds every security deposit to the members' wallets.",
+    "confirmTitle": "Cancel this group?",
+    "confirmBody": "Every security deposit goes back to the members' wallets. This can't be undone.",
+    "keepGroup": "Keep group",
+    "cancelled": "Group cancelled. Every security deposit was refunded."
   },
   "money": {
     "securityDeposit": "Security deposit",

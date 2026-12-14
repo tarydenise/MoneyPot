@@ -12,6 +12,7 @@ import ChangingMoney from '../components/ChangingMoney'
 import ChangingText from '../components/ChangingText'
 import { PotOutline } from '../components/Icons'
 import Notice from '../components/Notice'
+import OrganizerSettings from '../components/OrganizerSettings'
 import { OrganizerTag, StatusChip } from '../components/Tags'
 import { formatDay, formatDollars, formatMoney, formatPayoutTime } from '../lib/format'
 
@@ -40,6 +41,13 @@ export default function Group() {
             <Records group={group} />
             <div className="flex min-w-0 flex-col gap-5">
               {group.inviteCode !== null && <InviteCode code={group.inviteCode} cancelsAt={group.cancelsAt} />}
+              {group.isOrganizer && group.status === 'joining' && (
+                <OrganizerSettings
+                  groupId={group.id}
+                  joined={group.members.length}
+                  contributionCents={group.contributionCents}
+                />
+              )}
             </div>
           </div>
         </>

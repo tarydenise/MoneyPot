@@ -9,18 +9,22 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as crons from "../crons.js";
 import type * as demo from "../demo.js";
 import type * as demoActions from "../demoActions.js";
+import type * as events from "../events.js";
 import type * as groups from "../groups.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as lib_clock from "../lib/clock.js";
 import type * as lib_currentUser from "../lib/currentUser.js";
+import type * as lib_events from "../lib/events.js";
 import type * as lib_groupRules from "../lib/groupRules.js";
 import type * as lib_groups from "../lib/groups.js";
 import type * as lib_inviteCode from "../lib/inviteCode.js";
 import type * as lib_money from "../lib/money.js";
 import type * as lib_notify from "../lib/notify.js";
+import type * as lib_schedule from "../lib/schedule.js";
 import type * as lib_seedAccounts from "../lib/seedAccounts.js";
 import type * as lib_stripe from "../lib/stripe.js";
 import type * as lib_stripeSeed from "../lib/stripeSeed.js";
@@ -39,18 +43,22 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  crons: typeof crons;
   demo: typeof demo;
   demoActions: typeof demoActions;
+  events: typeof events;
   groups: typeof groups;
   http: typeof http;
   invites: typeof invites;
   "lib/clock": typeof lib_clock;
   "lib/currentUser": typeof lib_currentUser;
+  "lib/events": typeof lib_events;
   "lib/groupRules": typeof lib_groupRules;
   "lib/groups": typeof lib_groups;
   "lib/inviteCode": typeof lib_inviteCode;
   "lib/money": typeof lib_money;
   "lib/notify": typeof lib_notify;
+  "lib/schedule": typeof lib_schedule;
   "lib/seedAccounts": typeof lib_seedAccounts;
   "lib/stripe": typeof lib_stripe;
   "lib/stripeSeed": typeof lib_stripeSeed;

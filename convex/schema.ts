@@ -322,6 +322,13 @@ export default defineSchema({
     eventId: v.string(),
   }).index('by_eventId', ['eventId']),
 
+  // At most one row: the scheduled job waiting for the next event. runAt is
+  // real server time. Kept apart from appClock, which every screen reads.
+  scheduledJob: defineTable({
+    jobId: v.id('_scheduled_functions'),
+    runAt: v.number(),
+  }),
+
   // One row: MoneyPot's clock and demo settings.
   appClock: defineTable({
     offsetMs: v.number(),

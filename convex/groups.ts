@@ -1,10 +1,20 @@
 import { getAuthUserId } from '@convex-dev/auth/server'
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
-import { mutation, query, type QueryCtx } from './_generated/server'
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { getNow } from './lib/clock'
 import { requireUser } from './lib/currentUser'
-import { checkCanCreate, countsTowardLimit, createGroup, getMembership, getMemberships } from './lib/groups'
+import {
+  cancelGroup,
+  checkCanCreate,
+  countsTowardLimit,
+  createGroup,
+  getMembership,
+  getMemberships,
+  startGroup,
+} from './lib/groups'
+import { MEMBERS_MIN } from './lib/groupRules'
+import { scheduleNextEvent } from './lib/schedule'
 import { depositState, frequency, groupDetails, groupStatus, moneyEntryKind } from './schema'
 
 /** Create group, with the security deposit paid from the wallet. */
@@ -15,6 +25,39 @@ export const createWithWallet = mutation({
     const user = await requireUser(ctx)
     await checkCanCreate(ctx, user._id, details)
     return await createGroup(ctx, user._id, details, { source: 'wallet' }, await getNow(ctx))
+  },
+})
+
+// Organizer Settings work only for the organizer, while the group is Joining.
+async function requireJoiningOrganizer(ctx: MutationCtx, groupId: Id<'groups'>) {
+  const user = await requireUser(ctx)
+  const group = await ctx.db.get('groups', groupId)
+  if (group === null || group.organizerId !== user._id) throw new ConvexError({ code: 'NOT_ORGANIZER' })
+  if (group.status !== 'joining') throw new ConvexError({ code: 'GROUP_NOT_JOINING' })
+}
+
+/** Close joining: starts the group now with the members it has, at least 2. */
+export const closeJoining = mutation({
+  args: { groupId: v.id('groups') },
+  returns: v.null(),
+  handler: async (ctx, { groupId }) => {
+    await requireJoiningOrganizer(ctx, groupId)
+    const members = await getMemberships(ctx, groupId)
+    if (members.length < MEMBERS_MIN) throw new ConvexError({ code: 'NOT_ENOUGH_MEMBERS' })
+    await startGroup(ctx, groupId, await getNow(ctx))
+    return null
+  },
+})
+
+/** Cancel group: refunds every security deposit to the members' wallets. */
+export const cancel = mutation({
+  args: { groupId: v.id('groups') },
+  returns: v.null(),
+  handler: async (ctx, { groupId }) => {
+    await requireJoiningOrganizer(ctx, groupId)
+    await cancelGroup(ctx, groupId, await getNow(ctx))
+    await scheduleNextEvent(ctx)
+    return null
   },
 })
 

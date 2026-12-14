@@ -1,8 +1,10 @@
 import { v } from 'convex/values'
 import type { Id, TableNames } from './_generated/dataModel'
 import { internalMutation, type MutationCtx } from './_generated/server'
+import { runEventsUpTo } from './lib/events'
 import { makeInviteCode } from './lib/inviteCode'
 import { CASEY_NAME, SEED_ACCOUNTS } from './lib/seedAccounts'
+import { scheduleNextEvent } from './lib/schedule'
 import {
   DAY_MS,
   MINUTE_MS,
@@ -20,7 +22,7 @@ const BEN_REQUEST_REASON = 'Car repair before winter'
 const WALLETS = { ava: 0, ben: 15_000, casey: 10_000 }
 
 // Every table Reset Demo clears. Not cleared: users and Convex Auth tables
-// (handled account by account), appClock (rewritten) and stripeEvents
+// (handled account by account), appClock and scheduledJob (rewritten) and stripeEvents
 // (webhook IDs already processed, kept so old events stay ignored).
 const APP_TABLES: TableNames[] = [
   'savedCards',
@@ -123,6 +125,10 @@ export const reseed = internalMutation({
       now,
       deadlineMinuteOfDay,
     })
+    // Events due before T run now, then the job waits for the next one. This
+    // also cancels the job left from before the reset.
+    await runEventsUpTo(ctx, tAt)
+    await scheduleNextEvent(ctx)
     return { tAt }
   },
 })

@@ -450,6 +450,24 @@ describe('Reset Demo', () => {
     expect(wallets.map((w) => w.balanceCents).sort((a, b) => a - b)).toEqual([0, 10_000, 15_000])
   })
 
+  test('cancels the scheduled job left from before the reset', async () => {
+    const t = await firstSeed()
+    const { ava, ben } = await seededUsers(t)
+    const { as: asBen } = await loggedIn(t, ben._id)
+    await asBen.mutation(api.groups.createWithWallet, {
+      details: { name: 'Before the reset', contributionCents: 5_000, frequency: 'weekly', memberCount: 3 },
+    })
+    const jobStates = async () =>
+      await t.run(async (ctx) => (await ctx.db.system.query('_scheduled_functions').collect()).map((j) => j.state.kind))
+    expect(await jobStates()).toEqual(['pending'])
+
+    const { as } = await loggedIn(t, ava._id)
+    await as.action(api.demoActions.resetDemo, { minutes: 30 })
+
+    expect(await jobStates()).toEqual(['canceled'])
+    expect(await t.run(async (ctx) => ctx.db.query('scheduledJob').collect())).toEqual([])
+  })
+
   test('is refused for Ben and for a logged-out caller', async () => {
     const t = await firstSeed()
     const { ben } = await seededUsers(t)

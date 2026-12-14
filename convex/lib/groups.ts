@@ -7,6 +7,7 @@ import { CANCEL_AFTER_DAYS, GROUP_LIMIT, groupDetailsProblem, type GroupDetails 
 import { makeInviteCode } from './inviteCode'
 import { moveMoney } from './money'
 import { notify } from './notify'
+import { scheduleNextEvent } from './schedule'
 import { DAY_MS, payoutDueAt } from './time'
 
 // The group rules shared by wallet and card payments, so both follow the
@@ -74,6 +75,7 @@ export async function createGroup(
     balanceCents: 0,
   })
   await addMember(ctx, groupId, organizerId, payment, at)
+  await scheduleNextEvent(ctx)
   return groupId
 }
 
@@ -141,6 +143,35 @@ export async function startGroup(ctx: MutationCtx, groupId: Id<'groups'>, at: nu
     }
   }
   await endJoining(ctx, groupId)
+  await scheduleNextEvent(ctx)
+}
+
+/**
+ * Cancels a Joining group, for Cancel group and automatic cancellation:
+ * refunds every security deposit to its member's wallet and tells every
+ * member. The caller reschedules the job.
+ */
+export async function cancelGroup(ctx: MutationCtx, groupId: Id<'groups'>, at: number) {
+  const group = (await ctx.db.get('groups', groupId))!
+  await ctx.db.patch('groups', groupId, { status: 'cancelled', endedAt: at })
+  const deposits = await ctx.db
+    .query('securityDeposits')
+    .withIndex('by_group', (q) => q.eq('groupId', groupId))
+    .collect()
+  for (const { _id, userId, amountCents } of deposits) {
+    await moveMoney(ctx, {
+      kind: 'refund',
+      amountCents,
+      at,
+      from: { kind: 'securityDeposit', userId },
+      to: { kind: 'wallet', userId },
+      groupId,
+    })
+    await ctx.db.patch('securityDeposits', _id, { state: 'refunded' })
+    await notify(ctx, userId, 'groupCancelled', at, { group: group.name, groupId })
+  }
+  await ctx.db.insert('groupHistory', { groupId, kind: 'cancel', at })
+  await endJoining(ctx, groupId)
 }
 
 // Once a group isn't Joining, its pending invites and open card security
@@ -166,6 +197,27 @@ export async function closeCardDeposits(ctx: MutationCtx, groupId: Id<'groups'>,
   const stripePaymentIntentIds = open
     .filter((p) => p.purpose === 'securityDeposit' && (userId === undefined || p.userId === userId))
     .map((p) => p.stripePaymentIntentId)
+  if (stripePaymentIntentIds.length > 0) {
+    await ctx.scheduler.runAfter(0, internal.paymentsActions.closeOpenPayments, { stripePaymentIntentIds })
+  }
+}
+
+/**
+ * Tries again to close card security deposits whose user can't join any more,
+ * in case closing one failed earlier (for example, Stripe was down).
+ */
+export async function closeStaleCardDeposits(ctx: MutationCtx) {
+  const open = await ctx.db
+    .query('cardPayments')
+    .withIndex('by_status', (q) => q.eq('status', 'open'))
+    .collect()
+  const stripePaymentIntentIds = []
+  for (const payment of open) {
+    if (payment.purpose !== 'securityDeposit' || payment.groupId === undefined) continue
+    const problem = await joinProblem(ctx, payment.groupId, payment.userId)
+    // At the limit, they can still join once another group ends.
+    if (problem !== null && problem !== 'GROUP_LIMIT') stripePaymentIntentIds.push(payment.stripePaymentIntentId)
+  }
   if (stripePaymentIntentIds.length > 0) {
     await ctx.scheduler.runAfter(0, internal.paymentsActions.closeOpenPayments, { stripePaymentIntentIds })
   }
