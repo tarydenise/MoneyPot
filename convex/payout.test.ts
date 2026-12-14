@@ -132,6 +132,36 @@ describe("the recipient's wallet", () => {
   })
 })
 
+describe('the group ledger', () => {
+  test('a contribution shows its round, paid or covered by a security deposit; nothing else does', async () => {
+    const { t, ava, ben, casey, all, groupId } = await threeMembers()
+    // Casey misses round 1, and her security deposit covers it. Everyone pays round 2.
+    await payAll([ava, ben], groupId)
+    rigDraws([0, 3], [0, 2])
+    await runDue(t, DUE)
+    await payAll(all, groupId)
+    await runDue(t, DUE + WEEK)
+
+    const { ledger } = await pageOf(casey, groupId)
+    const lines = ledger.map((e) => [e.kind, e.name, e.round]).sort()
+    expect(lines).toEqual(
+      [
+        ['securityDeposit', 'Ava', null],
+        ['securityDeposit', 'Ben', null],
+        ['securityDeposit', 'Casey', null],
+        ['contribution', 'Ava', 1],
+        ['contribution', 'Ben', 1],
+        ['contributionFromDeposit', 'Casey', 1],
+        ['pot', 'Ava', null],
+        ['contribution', 'Ava', 2],
+        ['contribution', 'Ben', 2],
+        ['contribution', 'Casey', 2],
+        ['pot', 'Ben', null],
+      ].sort(),
+    )
+  })
+})
+
 describe('random draw', () => {
   test('30 draws with 3 eligible members: each picked at least once, a past recipient never', async () => {
     const picked: string[] = []

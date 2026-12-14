@@ -8,8 +8,7 @@ import { GROUP_LIMIT } from '../../convex/lib/groupRules'
 import Avatar from '../components/Avatar'
 import Button from '../components/Button'
 import Card from '../components/Card'
-import ChangingMoney from '../components/ChangingMoney'
-import ChangingText from '../components/ChangingText'
+import Changing from '../components/Changing'
 import Debts from '../components/Debts'
 import DemoMenu from '../components/DemoMenu'
 import FrozenBanner from '../components/FrozenBanner'
@@ -44,7 +43,7 @@ export default function Dashboard() {
                   {t('dashboard.wallet')}
                 </h2>
                 <p className="mt-2 font-display text-4xl font-bold sm:text-5xl">
-                  <ChangingMoney cents={me.walletCents} />
+                  <Changing value={formatMoney(me.walletCents)} />
                 </p>
               </div>
               <Button className="text-white hover:bg-white/10" onClick={() => void navigate('/transactions')}>
@@ -297,7 +296,7 @@ function GroupCard({ group }: { group: GroupSummary }) {
         >
           {group.myContribution.status === 'paid' && <CheckIcon className="size-4 shrink-0" />}
           <span className="min-w-0">
-            <ChangingText
+            <Changing
               value={
                 group.myContribution.status === 'paid'
                   ? t('contribution.paid')

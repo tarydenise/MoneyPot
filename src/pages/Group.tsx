@@ -8,8 +8,7 @@ import Avatar from '../components/Avatar'
 import BackLink from '../components/BackLink'
 import Button from '../components/Button'
 import Card from '../components/Card'
-import ChangingMoney from '../components/ChangingMoney'
-import ChangingText from '../components/ChangingText'
+import Changing from '../components/Changing'
 import { PotOutline } from '../components/Icons'
 import Notice from '../components/Notice'
 import OrganizerSettings from '../components/OrganizerSettings'
@@ -82,21 +81,21 @@ function Header({ group }: { group: GroupPage }) {
           }`}
         >
           <Fact label={t('group.fullPot')} wide>
-            <ChangingMoney cents={group.fullPotCents} className="text-gold" />
+            <Changing value={formatMoney(group.fullPotCents)} className="text-gold" />
           </Fact>
           {group.nextPayout === null ? (
             <>
               <Fact label={t('group.contribution')}>{formatDollars(group.contributionCents)}</Fact>
               <Fact label={t('group.frequency')}>{t(`frequency.${group.frequency}`)}</Fact>
               <Fact label={t('group.members')}>
-                <ChangingText value={t('group.joinedOf', { joined: group.members.length, total: group.memberCount })} />
+                <Changing value={t('group.joinedOf', { joined: group.members.length, total: group.memberCount })} />
               </Fact>
               <Fact label={t('group.deposit')}>{formatDollars(group.contributionCents)}</Fact>
             </>
           ) : (
             <>
               <Fact label={t('group.balance')}>
-                <ChangingMoney cents={group.balanceCents} from={balanceFrom} />
+                <Changing value={formatMoney(group.balanceCents)} from={balanceFrom === undefined ? undefined : formatMoney(balanceFrom)} />
               </Fact>
               <Fact label={t('group.contribution')}>{formatDollars(group.contributionCents)}</Fact>
               <Fact label={t('group.nextPayout')} wide>
@@ -193,7 +192,11 @@ function Records({ group }: { group: GroupPage }) {
             ? group.ledger.map((entry) => (
                 <li key={entry.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <p className="font-semibold">{t(`money.${entry.kind}`)}</p>
+                    <p className="font-semibold">
+                      {entry.round === null
+                        ? t(`money.${entry.kind}`)
+                        : t('group.ledgerRound', { label: t(`money.${entry.kind}`), round: entry.round })}
+                    </p>
                     <p className="text-sm break-words text-muted">
                       {entry.toName === null ? entry.name : `${entry.name} → ${entry.toName}`} · {formatDay(entry.at)}
                     </p>

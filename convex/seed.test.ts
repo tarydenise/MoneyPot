@@ -249,6 +249,15 @@ describe('Family Savings', () => {
     )
     expect(ledger.find((e) => e.kind === 'contributionFromDeposit')).toMatchObject({ fromUserId: ava._id, amountCents: 5_000 })
     expect(ledger.find((e) => e.kind === 'pot')).toMatchObject({ toKind: 'wallet', toUserId: casey._id, amountCents: 15_000 })
+
+    // On screen, the three contributions show round 1.
+    const { as } = await loggedIn(t, ava._id)
+    const page = (await as.query(api.groups.page, { groupId: group._id }))!
+    expect(page.ledger.filter((e) => e.round !== null).map((e) => [e.kind, e.name, e.round]).sort()).toEqual([
+      ['contribution', 'Ben', 1],
+      ['contribution', 'Casey', 1],
+      ['contributionFromDeposit', 'Ava', 1],
+    ])
   })
 
   test('round 2 is the current round, due Day 7 at T, with Ava, Ben and Casey all Unpaid; round 3 has no contributions yet', async () => {

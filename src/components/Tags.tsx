@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import ChangingText from './ChangingText'
+import Changing from './Changing'
 
 type Status = 'joining' | 'active' | 'completed' | 'cancelled'
 
@@ -12,7 +12,7 @@ export function StatusChip({ status, onDark = false }: { status: Status; onDark?
         onDark ? 'bg-gold/20 text-gold' : 'bg-chip text-chip-text'
       }`}
     >
-      <ChangingText value={t(`groupStatus.${status}`)} />
+      <Changing value={t(`groupStatus.${status}`)} />
     </span>
   )
 }

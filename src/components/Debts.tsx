@@ -6,7 +6,7 @@ import { formatDay, formatMoney } from '../lib/format'
 import Avatar from './Avatar'
 import Button from './Button'
 import Card from './Card'
-import ChangingMoney from './ChangingMoney'
+import Changing from './Changing'
 import { CheckIcon } from './Icons'
 
 /** The user's debts, oldest first, with what's still owed on each. No one else sees them. */
@@ -49,7 +49,7 @@ export default function Debts() {
             </div>
             <span className="ml-auto flex items-center gap-3">
               <span className="font-semibold text-error">
-                <ChangingMoney cents={debt.owedCents} />
+                <Changing value={formatMoney(debt.owedCents)} />
               </span>
               <Button
                 variant="small"

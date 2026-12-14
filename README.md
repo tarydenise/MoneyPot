@@ -57,3 +57,5 @@ If dev and production share a sandbox, each also receives the other's events. Mo
 - **2026-12-14: Autopay label in the group ledger.** The SRS and the build spec disagreed. The group ledger will show "Contribution · autopay", as the SRS says. It's built with SR1 (Autopay).
 - **2026-12-14: "Security deposit" as a source.** The build spec lists card and wallet as transaction history sources. A contribution paid from a security deposit shows "Security deposit" as its source.
 - **2026-12-14: Advance Time built earlier.** Advance Time moved from build order item 6 to item 4, because the payout deadline can't be checked on the deployed app without it. Item 6 keeps the Payout Deadline tool and the full must-have run.
+- **2026-12-14: Rounds in the group ledger.** "Contribution" and "Contribution paid from security deposit" show their round, for example "Contribution · Round 2". The transaction history is unchanged.
+- **2026-12-14: Changed values.** This replaces build spec section 6 "Showing changes". Values no longer count up or down or show the old and new values together. The new value shows at once, with the brief highlight. The short confirmation messages stay.

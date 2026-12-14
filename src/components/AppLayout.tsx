@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet } from 'react-router'
 import { api } from '../../convex/_generated/api'
 import { ClockProvider } from '../lib/clock'
+import { formatMoney } from '../lib/format'
 import Avatar from './Avatar'
 import Button from './Button'
-import ChangingMoney from './ChangingMoney'
+import Changing from './Changing'
 import { PotLogo } from './Icons'
 import NotificationBell from './NotificationBell'
 import Popover from './Popover'
@@ -51,7 +52,7 @@ export default function AppLayout() {
               <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
                 <span className="font-semibold">
                   <span className="sr-only">{t('dashboard.wallet')} </span>
-                  <ChangingMoney cents={me.walletCents} />
+                  <Changing value={formatMoney(me.walletCents)} />
                 </span>
                 <NotificationBell />
                 <Popover

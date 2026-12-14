@@ -264,7 +264,7 @@ describe('repaying a debt in full', () => {
     expect(await ava.as.query(api.debts.toRepay, { debtId })).toMatchObject({ owedCents: 0 })
     // The group ledger names both members, and the group balance doesn't change.
     const page = await pageOf(ben, groupId)
-    expect(page.ledger[0]).toMatchObject({ kind: 'debtRepayment', name: 'Ava', toName: 'Ben', amountCents: 5_000 })
+    expect(page.ledger[0]).toMatchObject({ kind: 'debtRepayment', name: 'Ava', toName: 'Ben', amountCents: 5_000, round: null })
     expect(page.balanceCents).toBe(0)
     expect((await historyOf(ava))[0]).toEqual(['debtRepayment', -5_000, 'card', 'Demo Group'])
     expect((await historyOf(ben))[0]).toEqual(['debtRepayment', 5_000, 'wallet', 'Demo Group'])

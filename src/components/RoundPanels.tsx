@@ -6,7 +6,7 @@ import { formatMoney, formatPayoutTime } from '../lib/format'
 import Avatar from './Avatar'
 import Button from './Button'
 import Card from './Card'
-import ChangingText from './ChangingText'
+import Changing from './Changing'
 import { CheckIcon, StarIcon } from './Icons'
 
 type GroupPage = NonNullable<FunctionReturnType<typeof api.groups.page>>
@@ -37,8 +37,7 @@ export function ThisRound({ group }: { group: GroupPage }) {
           {t('group.round', { round: group.nextPayout.round, total: group.memberCount })}
         </h2>
         <span className="font-semibold text-muted">
-          {/* A new round starts its own count. */}
-          <ChangingText key={group.nextPayout.round} value={t('round.paidOf', { paid, total: group.members.length })} />
+          <Changing value={t('round.paidOf', { paid, total: group.members.length })} />
         </span>
       </div>
       <p className="mt-1 text-muted">{t('round.due', { time: formatPayoutTime(group.nextPayout.dueAt) })}</p>
@@ -102,7 +101,7 @@ export function MyContributions({ group }: { group: GroupPage }) {
           <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <span>{t('contribution.round', { round: c.round })}</span>
             <span className={`rounded-full px-3 py-1 text-sm font-semibold ${STATUS_STYLES[c.status]}`}>
-              <ChangingText
+              <Changing
                 value={t(`contribution.${c.status === 'missed' && c.coveredByDeposit ? 'missedCovered' : c.status}`)}
               />
             </span>

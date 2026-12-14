@@ -204,6 +204,8 @@ export const page = query({
           name: v.string(),
           // The creditor of a debt repayment.
           toName: v.union(v.string(), v.null()),
+          // The round a contribution was for.
+          round: v.union(v.number(), v.null()),
         }),
       ),
       history: v.array(
@@ -279,6 +281,7 @@ export const page = query({
       .withIndex('by_group_user', (q) => q.eq('groupId', groupId).eq('userId', userId))
       .unique()
 
+    const roundNumbers = new Map(rounds.map((r) => [r._id, r.number]))
     const ledger = []
     const entries = await ctx.db
       .query('moneyEntries')
@@ -287,6 +290,7 @@ export const page = query({
       .collect()
     for (const entry of entries) {
       const paidOut = PAID_OUT.has(entry.kind)
+      const isContribution = entry.kind === 'contribution' || entry.kind === 'contributionFromDeposit'
       ledger.push({
         id: entry._id,
         kind: entry.kind,
@@ -295,6 +299,7 @@ export const page = query({
         at: entry.at,
         name: await nameOf(paidOut ? entry.toUserId : entry.fromUserId),
         toName: entry.kind === 'debtRepayment' ? await nameOf(entry.toUserId) : null,
+        round: isContribution && entry.roundId !== undefined ? roundNumbers.get(entry.roundId)! : null,
       })
     }
 

@@ -37,7 +37,7 @@ function Pay({ contribution }: { contribution: ToPay }) {
   const [before] = useState(contribution)
   const { id: contributionId, groupId } = before
 
-  // The group page shows the group balance going from its old value to the new one.
+  // The group page highlights the group balance if it changed.
   function openGroup() {
     void navigate(`/groups/${groupId}`, {
       replace: true,
