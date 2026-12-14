@@ -29,7 +29,7 @@ type Props = {
   openCardPayment: () => Promise<OpenedPayment>
   /** Called once the card payment is recorded in the group. */
   onRecorded: (groupId: Id<'groups'>) => void
-  /** Why a security deposit went to the wallet instead. Contributions never do. */
+  /** Why a security deposit or debt repayment went to the wallet instead. Contributions never do. */
   toWalletReason?: string
 }
 
@@ -215,10 +215,10 @@ function CardForm({ amountCents, onConfirmed, onBusy }: CardFormProps) {
   )
 }
 
-type RecordingProps = Pick<Props, 'amountCents' | 'onRecorded' | 'toWalletReason'> & { cardPaymentId: Id<'cardPayments'> }
+type RecordingProps = Pick<Props, 'onRecorded' | 'toWalletReason'> & { cardPaymentId: Id<'cardPayments'> }
 
 /** Stripe took the payment. This waits for the webhook to record it. */
-function Recording({ cardPaymentId, amountCents, onRecorded, toWalletReason }: RecordingProps) {
+function Recording({ cardPaymentId, onRecorded, toWalletReason }: RecordingProps) {
   const { t } = useTranslation()
   const payment = useQuery(api.payments.status, { cardPaymentId })
   const [slow, setSlow] = useState(false)
@@ -242,7 +242,7 @@ function Recording({ cardPaymentId, amountCents, onRecorded, toWalletReason }: R
     <Card className="mx-auto w-full max-w-lg">
       <div role="status">
         {toWallet && (
-          <h1 className="mb-2 text-2xl font-bold">{t('pay.toWalletTitle', { amount: formatMoney(amountCents) })}</h1>
+          <h1 className="mb-2 text-2xl font-bold">{t('pay.toWalletTitle', { amount: formatMoney(payment.amountCents) })}</h1>
         )}
         <p>{text}</p>
       </div>

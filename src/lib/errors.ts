@@ -22,6 +22,10 @@ const CODES: Record<string, string> = {
   CONTRIBUTION_PAID: 'errors.contributionPaid',
   DEADLINE_PASSED: 'errors.deadlinePassed',
   CARD_PAYMENT_OPEN: 'errors.cardPaymentOpen',
+  ACCOUNT_FROZEN: 'errors.accountFrozen',
+  DEBT_NOT_FOUND: 'errors.debtNotFound',
+  DEBT_REPAID: 'errors.debtRepaid',
+  DEBT_CHANGED: 'errors.debtChanged',
   PAYMENT_FAILED: 'errors.paymentFailed',
 }
 

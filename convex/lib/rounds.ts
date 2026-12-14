@@ -48,7 +48,7 @@ export async function checkCanPay(
 }
 
 /** True from the exact moment of the round's payout deadline. */
-export async function isPastDeadline(ctx: QueryCtx, { roundId }: Doc<'contributions'>, now: number) {
+async function isPastDeadline(ctx: QueryCtx, { roundId }: Doc<'contributions'>, now: number) {
   return now >= (await ctx.db.get('rounds', roundId))!.dueAt
 }
 

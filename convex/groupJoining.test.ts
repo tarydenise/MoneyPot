@@ -71,6 +71,7 @@ describe('joining', () => {
       status: 'succeeded',
       outcome: 'joined',
       groupId: group.groupId,
+      amountCents: 5_000,
     })
     expect(charged().map((p) => p.amount)).toEqual([5_000])
     expect(await walletOf(t, ben)).toBe(15_000)

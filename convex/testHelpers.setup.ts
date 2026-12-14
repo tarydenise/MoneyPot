@@ -1,7 +1,7 @@
 // Shared test setup. Convex doesn't deploy files with two dots in the name.
 import { convexTest, type TestConvex } from 'convex-test'
-import { expect } from 'vitest'
-import { api } from './_generated/api'
+import { afterEach, expect, vi } from 'vitest'
+import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import { payByCard, deliver } from './fakeStripe.setup'
 import type { GroupDetails } from './lib/groupRules'
@@ -10,7 +10,18 @@ import schema from './schema'
 const modules = import.meta.glob('./**/*.ts')
 
 export type T = TestConvex<typeof schema>
-export const newTest = (): T => convexTest(schema, modules)
+const tests: T[] = []
+export function newTest(): T {
+  const t: T = convexTest(schema, modules)
+  tests.push(t)
+  return t
+}
+
+// Every test that uses these helpers ends with every wallet equal to the sum
+// of its money entries.
+afterEach(async () => {
+  for (const t of tests.splice(0)) await expectWalletsAddUp(t)
+})
 
 /** A logged-in user. Their wallet's money has a Starting balance entry. */
 export async function addUser(t: T, name: string, walletCents = 0) {
@@ -64,6 +75,7 @@ export async function readAll(t: T) {
     history: await ctx.db.query('groupHistory').collect(),
     rounds: await ctx.db.query('rounds').collect(),
     contributions: await ctx.db.query('contributions').collect(),
+    debts: await ctx.db.query('debts').collect(),
     invites: await ctx.db.query('pendingInvites').collect(),
     notifications: await ctx.db.query('notifications').collect(),
     cardPayments: await ctx.db.query('cardPayments').collect(),
@@ -144,4 +156,46 @@ export async function openContribution(t: T, user: TestUser, groupId: Id<'groups
 export async function finishJobs(t: T) {
   await new Promise((resolve) => setTimeout(resolve, 10))
   await t.finishInProgressScheduledFunctions()
+}
+
+export const pageOf = async (user: TestUser, groupId: Id<'groups'>) =>
+  (await user.as.query(api.groups.page, { groupId }))!
+
+export async function payFromWallet(user: TestUser, groupId: Id<'groups'>) {
+  const { id: contributionId } = await contributionOf(user, groupId)
+  await user.as.action(api.paymentsActions.payContributionFromWallet, { contributionId })
+}
+
+/**
+ * Moves the clock to a moment and runs everything due by then, with the jobs
+ * that start from it. Needs fake dates and real timers.
+ */
+export async function runDue(t: T, at: number) {
+  vi.setSystemTime(at)
+  await t.mutation(internal.events.runJob, {})
+  await drain(t)
+}
+
+/** Waits for every job that's due or running. */
+export async function drain(t: T) {
+  for (let i = 0; i < 200; i++) {
+    await finishJobs(t)
+    const busy = await t.run(async (ctx) => {
+      const jobs = await ctx.db.system.query('_scheduled_functions').collect()
+      return jobs.some(
+        ({ state, scheduledTime }) => state.kind === 'inProgress' || (state.kind === 'pending' && scheduledTime <= Date.now()),
+      )
+    })
+    if (!busy) return
+  }
+  throw new Error('Jobs are still running')
+}
+
+/**
+ * Decides the next random draws, in the order they happen: the place of the
+ * member to pick, counting from 0, among how many are left.
+ */
+export function rigDraws(...picks: [place: number, of: number][]) {
+  const random = vi.spyOn(Math, 'random')
+  for (const [place, of] of picks) random.mockReturnValueOnce((place + 0.5) / of)
 }

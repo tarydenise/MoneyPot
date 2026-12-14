@@ -1,8 +1,9 @@
 import { ConvexError } from 'convex/values'
-import { internal } from '../_generated/api'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
+import { closeAtStripe } from './cardPayments'
 import { getClockSettings } from './clock'
+import { isFrozen, owedCents } from './debts'
 import { CANCEL_AFTER_DAYS, GROUP_LIMIT, groupDetailsProblem, type GroupDetails } from './groupRules'
 import { makeInviteCode } from './inviteCode'
 import { moveMoney } from './money'
@@ -51,6 +52,7 @@ export async function isAtGroupLimit(ctx: QueryCtx, userId: Id<'users'>): Promis
 export async function checkCanCreate(ctx: QueryCtx, userId: Id<'users'>, details: GroupDetails) {
   const code = groupDetailsProblem(details)
   if (code !== null) throw new ConvexError({ code })
+  if (await isFrozen(ctx, userId)) throw new ConvexError({ code: 'ACCOUNT_FROZEN' })
   if (await isAtGroupLimit(ctx, userId)) throw new ConvexError({ code: 'GROUP_LIMIT' })
 }
 
@@ -96,6 +98,7 @@ export async function joinProblem(ctx: QueryCtx, groupId: Id<'groups'>, userId: 
   if (group === null || group.status !== 'joining') return 'GROUP_NOT_JOINING'
   if ((await getMembership(ctx, groupId, userId)) !== null) return 'ALREADY_MEMBER'
   if ((await getInvite(ctx, groupId, userId)) === null) return 'INVITE_GONE'
+  if (await isFrozen(ctx, userId)) return 'ACCOUNT_FROZEN'
   if (await isAtGroupLimit(ctx, userId)) return 'GROUP_LIMIT'
   return null
 }
@@ -192,33 +195,34 @@ export async function closeCardDeposits(ctx: MutationCtx, groupId: Id<'groups'>,
     .query('cardPayments')
     .withIndex('by_group_status', (q) => q.eq('groupId', groupId).eq('status', 'open'))
     .collect()
-  const stripePaymentIntentIds = open
-    .filter((p) => p.purpose === 'securityDeposit' && (userId === undefined || p.userId === userId))
-    .map((p) => p.stripePaymentIntentId)
-  if (stripePaymentIntentIds.length > 0) {
-    await ctx.scheduler.runAfter(0, internal.paymentsActions.closeOpenPayments, { stripePaymentIntentIds })
-  }
+  await closeAtStripe(
+    ctx,
+    open.filter((p) => p.purpose === 'securityDeposit' && (userId === undefined || p.userId === userId)),
+  )
 }
 
 /**
- * Tries again to close card security deposits whose user can't join any more,
- * in case closing one failed earlier (for example, Stripe was down).
+ * Tries again to close card payments that are no longer any use, in case
+ * closing one failed earlier (for example, Stripe was down): security deposits
+ * whose user can't join any more, and repayments of a debt that has changed.
  */
-export async function closeStaleCardDeposits(ctx: MutationCtx) {
+export async function closeStaleCardPayments(ctx: MutationCtx) {
   const open = await ctx.db
     .query('cardPayments')
     .withIndex('by_status', (q) => q.eq('status', 'open'))
     .collect()
-  const stripePaymentIntentIds = []
+  const stale = []
   for (const payment of open) {
+    if (payment.purpose === 'debtRepayment') {
+      const debt = (await ctx.db.get('debts', payment.debtId!))!
+      if ((await owedCents(ctx, debt)) !== payment.amountCents) stale.push(payment)
+    }
     if (payment.purpose !== 'securityDeposit' || payment.groupId === undefined) continue
     const problem = await joinProblem(ctx, payment.groupId, payment.userId)
     // At the limit, they can still join once another group ends.
-    if (problem !== null && problem !== 'GROUP_LIMIT') stripePaymentIntentIds.push(payment.stripePaymentIntentId)
+    if (problem !== null && problem !== 'GROUP_LIMIT') stale.push(payment)
   }
-  if (stripePaymentIntentIds.length > 0) {
-    await ctx.scheduler.runAfter(0, internal.paymentsActions.closeOpenPayments, { stripePaymentIntentIds })
-  }
+  await closeAtStripe(ctx, stale)
 }
 
 /** Takes the security deposit and adds the member, with the join in group history. */

@@ -9,22 +9,27 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as clock from "../clock.js";
 import type * as contributions from "../contributions.js";
 import type * as crons from "../crons.js";
+import type * as debts from "../debts.js";
 import type * as demo from "../demo.js";
 import type * as demoActions from "../demoActions.js";
 import type * as events from "../events.js";
 import type * as groups from "../groups.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
+import type * as lib_cardPayments from "../lib/cardPayments.js";
 import type * as lib_clock from "../lib/clock.js";
 import type * as lib_currentUser from "../lib/currentUser.js";
+import type * as lib_debts from "../lib/debts.js";
 import type * as lib_events from "../lib/events.js";
 import type * as lib_groupRules from "../lib/groupRules.js";
 import type * as lib_groups from "../lib/groups.js";
 import type * as lib_inviteCode from "../lib/inviteCode.js";
 import type * as lib_money from "../lib/money.js";
 import type * as lib_notify from "../lib/notify.js";
+import type * as lib_payout from "../lib/payout.js";
 import type * as lib_rounds from "../lib/rounds.js";
 import type * as lib_schedule from "../lib/schedule.js";
 import type * as lib_seedAccounts from "../lib/seedAccounts.js";
@@ -34,7 +39,9 @@ import type * as lib_time from "../lib/time.js";
 import type * as notifications from "../notifications.js";
 import type * as payments from "../payments.js";
 import type * as paymentsActions from "../paymentsActions.js";
+import type * as payouts from "../payouts.js";
 import type * as seed from "../seed.js";
+import type * as transactions from "../transactions.js";
 import type * as users from "../users.js";
 
 import type {
@@ -45,22 +52,27 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  clock: typeof clock;
   contributions: typeof contributions;
   crons: typeof crons;
+  debts: typeof debts;
   demo: typeof demo;
   demoActions: typeof demoActions;
   events: typeof events;
   groups: typeof groups;
   http: typeof http;
   invites: typeof invites;
+  "lib/cardPayments": typeof lib_cardPayments;
   "lib/clock": typeof lib_clock;
   "lib/currentUser": typeof lib_currentUser;
+  "lib/debts": typeof lib_debts;
   "lib/events": typeof lib_events;
   "lib/groupRules": typeof lib_groupRules;
   "lib/groups": typeof lib_groups;
   "lib/inviteCode": typeof lib_inviteCode;
   "lib/money": typeof lib_money;
   "lib/notify": typeof lib_notify;
+  "lib/payout": typeof lib_payout;
   "lib/rounds": typeof lib_rounds;
   "lib/schedule": typeof lib_schedule;
   "lib/seedAccounts": typeof lib_seedAccounts;
@@ -70,7 +82,9 @@ declare const fullApi: ApiFromModules<{
   notifications: typeof notifications;
   payments: typeof payments;
   paymentsActions: typeof paymentsActions;
+  payouts: typeof payouts;
   seed: typeof seed;
+  transactions: typeof transactions;
   users: typeof users;
 }>;
 

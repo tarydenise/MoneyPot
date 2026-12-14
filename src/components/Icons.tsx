@@ -75,6 +75,32 @@ export const StarIcon = ({ className }: { className?: string }) => (
   </LineIcon>
 )
 
+export const FrozenIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className}>
+    <path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2" />
+  </LineIcon>
+)
+
+export const LockIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className}>
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </LineIcon>
+)
+
+export const SparkleIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+    <path d="M12 0c1 8 4 11 12 12-8 1-11 4-12 12-1-8-4-11-12-12 8-1 11-4 12-12Z" />
+  </svg>
+)
+
+export const CrownIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 64 44" className={className} aria-hidden="true">
+    <path d="M4 10 18 24 32 2l14 22L60 10l-5 32H9Z" fill="#e0ae3f" stroke="#b9861f" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M9 36h46l-1 6H10Z" fill="#b9861f" />
+  </svg>
+)
+
 export const ShieldIcon = ({ className }: { className?: string }) => (
   <LineIcon className={className}>
     <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6Z" />

@@ -6,6 +6,8 @@ import type { ButtonHTMLAttributes } from 'react'
 const VARIANTS = {
   main: 'border-2 border-teal-dark bg-gold text-teal-dark hover:brightness-95',
   other: 'border-2 border-outline bg-transparent text-teal-dark hover:bg-white/60',
+  // A Frozen user can't use it.
+  locked: 'inline-flex items-center justify-center gap-2 border-2 border-transparent bg-gray-200 text-slate-600 disabled:opacity-100',
   small: 'border-2 border-teal-dark bg-teal-dark text-white hover:brightness-125',
 }
 

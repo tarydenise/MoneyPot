@@ -47,7 +47,11 @@
     "contributionNotFound": "This contribution doesn't exist, or it isn't yours.",
     "contributionPaid": "This contribution is already paid.",
     "deadlinePassed": "The payout deadline for this round has passed, so this contribution can't be paid any more.",
-    "cardPaymentOpen": "A card payment for this contribution is still open. Please try again in a moment."
+    "cardPaymentOpen": "An earlier card payment for this is still open. Please try again in a moment.",
+    "accountFrozen": "Your account is Frozen. Repay your debts first.",
+    "debtNotFound": "This debt doesn't exist, or it isn't yours.",
+    "debtRepaid": "This debt is already repaid.",
+    "debtChanged": "The amount you owe just changed. Please try again."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
@@ -95,7 +99,8 @@
   "nav": {
     "dashboard": "Dashboard",
     "logOut": "Log out",
-    "account": "Your account"
+    "account": "Your account",
+    "history": "Transaction history"
   },
   "frequency": {
     "weekly": "Weekly",
@@ -144,7 +149,9 @@
     "toWalletCreate": "Your card payment went through, but you're already in 5 groups, so the group wasn't created.",
     "toDashboard": "Go to dashboard",
     "cardError": "Your card couldn't be charged. Please try again.",
-    "toWalletJoin": "Your card payment went through, but you couldn't join the group any more, so you weren't added."
+    "toWalletJoin": "Your card payment went through, but you couldn't join the group any more, so you weren't added.",
+    "toWalletFrozen": "Your card payment went through, but your account is Frozen, so the group wasn't created.",
+    "toWalletDebt": "Your card payment went through, but the amount you owed had changed, so the debt was left as it is."
   },
   "group": {
     "notFound": "This group doesn't exist, or you're not a member.",
@@ -235,7 +242,8 @@
     "memberJoined": "{{name}} joined {{group}}.",
     "inviteDeclined": "{{name}} declined the invite to {{group}}.",
     "groupCancelled": "{{group}} was cancelled. Your security deposit is back in your wallet.",
-    "contributionReminder": "Your {{amount}} contribution to {{group}} is due {{time}}."
+    "contributionReminder": "Your {{amount}} contribution to {{group}} is due {{time}}.",
+    "payoutAnnounced": "{{name}} received the round {{round}} pot in {{group}}."
   },
   "invite": {
     "title": "You're invited to join",
@@ -245,5 +253,45 @@
     "accept": "Accept and pay {{amount}}",
     "decline": "Decline",
     "declined": "Invite declined."
+  },
+  "payout": {
+    "roundPayout": "Round {{round}} payout in",
+    "announcing": "Announcing…",
+    "recipient": "Round {{round}} recipient",
+    "received": "<gold>{{name}}</gold> received the pot",
+    "toWallet": "+{{amount}} to your wallet",
+    "debtsRepaid": "−{{amount}} repaid your debts",
+    "close": "Close"
+  },
+  "frozen": {
+    "title": "Your account is Frozen.",
+    "body": "Repay your debts to create groups, join groups, and withdraw.",
+    "unavailable": "Unavailable while your account is Frozen."
+  },
+  "debt": {
+    "title": "Debts",
+    "total": "{{amount}} owed",
+    "note": "Oldest first. Repay any debt in full.",
+    "none": "No debts",
+    "noneNote": "Missed contributions that your security deposit can't cover show here.",
+    "repay": "Repay",
+    "repayTo": "Repay {{name}} {{amount}}",
+    "repayTitle": "Repay {{name}}",
+    "from": "Missed contribution · {{date}}",
+    "done": "Debt repaid. You still have other debts.",
+    "doneLast": "Debt repaid. Your account isn't Frozen any more."
+  },
+  "transactions": {
+    "empty": "Nothing yet. Payments, pots and refunds show here.",
+    "type": "Type",
+    "group": "Group",
+    "date": "Date",
+    "source": "Source",
+    "amount": "Amount",
+    "sources": {
+      "card": "Card",
+      "wallet": "Wallet",
+      "securityDeposit": "Security deposit"
+    }
   }
 }

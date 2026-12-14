@@ -8,7 +8,8 @@ import type { Id } from '../../convex/_generated/dataModel'
 import Avatar from '../components/Avatar'
 import BackLink from '../components/BackLink'
 import Button from '../components/Button'
-import { PotOutline, ShieldIcon } from '../components/Icons'
+import FrozenBanner from '../components/FrozenBanner'
+import { LockIcon, PotOutline, ShieldIcon } from '../components/Icons'
 import PayPanel from '../components/PayPanel'
 import { StatusChip } from '../components/Tags'
 import { errorKey } from '../lib/errors'
@@ -64,6 +65,7 @@ function ReviewCard({ review, onAccept }: { review: Review; onAccept: () => void
   const { t } = useTranslation()
   const navigate = useNavigate()
   const decline = useMutation(api.invites.decline)
+  const me = useQuery(api.users.me)
   const [declining, setDeclining] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -118,13 +120,19 @@ function ReviewCard({ review, onAccept }: { review: Review; onAccept: () => void
         </span>
       </p>
 
+      {me?.isFrozen && <FrozenBanner />}
       {review.atGroupLimit && <p className="font-semibold">{t('errors.groupLimit')}</p>}
       {error !== null && (
         <p role="alert" className="font-semibold text-error">
           {error}
         </p>
       )}
-      <Button variant="main" disabled={review.atGroupLimit || declining} onClick={onAccept}>
+      <Button
+        variant={me?.isFrozen ? 'locked' : 'main'}
+        disabled={!me || me.isFrozen || review.atGroupLimit || declining}
+        onClick={onAccept}
+      >
+        {me?.isFrozen && <LockIcon className="size-4" />}
         {t('invite.accept', { amount: formatMoney(review.contributionCents) })}
       </Button>
       <Button disabled={declining} onClick={() => void onDecline()}>

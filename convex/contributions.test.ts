@@ -2,7 +2,6 @@
 // reminder (build spec section 3) and never charging a member twice (section 4).
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { api, internal } from './_generated/api'
-import type { Id } from './_generated/dataModel'
 import { charged, declineCard, deliver, payByCard, resetStripe, stripeState } from './fakeStripe.setup'
 import { DAY_MS, mountainMinuteOfDay, mountainParts } from './lib/time'
 import {
@@ -11,7 +10,10 @@ import {
   expectWalletsAddUp,
   newTest,
   openContribution,
+  pageOf,
+  payFromWallet,
   readAll,
+  runDue,
   startGroupOf,
   walletOf,
   type T,
@@ -45,13 +47,6 @@ async function demoGroup() {
   return { t, ava, ben, groupId }
 }
 
-const pageOf = async (user: TestUser, groupId: Id<'groups'>) => (await user.as.query(api.groups.page, { groupId }))!
-
-async function payFromWallet(user: TestUser, groupId: Id<'groups'>) {
-  const { id: contributionId } = await contributionOf(user, groupId)
-  await user.as.action(api.paymentsActions.payContributionFromWallet, { contributionId })
-}
-
 const contributionEntries = async (t: T) => (await readAll(t)).entries.filter((e) => e.kind === 'contribution')
 
 /** Nobody has paid: everyone is Unpaid, the group balance is $0 and no contribution entry exists. */
@@ -73,7 +68,7 @@ describe('card or wallet payment: Paid, and the group balance rises by the contr
     await expectNothingPaid(t)
     payByCard(paymentIntentId)
     await deliver(t, paymentIntentId)
-    expect(await ava.as.query(api.payments.status, { cardPaymentId })).toEqual({ status: 'succeeded', outcome: 'paid', groupId })
+    expect(await ava.as.query(api.payments.status, { cardPaymentId })).toEqual({ status: 'succeeded', outcome: 'paid', groupId, amountCents: 5_000 })
 
     let page = await pageOf(ben, groupId)
     expect(page.balanceCents).toBe(5_000)
@@ -275,7 +270,7 @@ describe('a member is never charged twice for a contribution', () => {
   })
 })
 
-describe("a card payment whose webhook arrives at or after the payout deadline (until build item 4's card check)", () => {
+describe("a card payment whose webhook arrives at or after the payout deadline, before the card check", () => {
   test('held: Unpaid, nothing recorded, and the card payment stays open', async () => {
     const log = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { t, ava, groupId } = await demoGroup()
@@ -288,6 +283,11 @@ describe("a card payment whose webhook arrives at or after the payout deadline (
     log.mockRestore()
     expect(await ava.as.query(api.payments.status, { cardPaymentId })).toMatchObject({ status: 'open' })
     await expectNothingPaid(t)
+
+    // The card check then settles it: Paid, at the payout deadline's own time.
+    await runDue(t, DUE)
+    expect(await ava.as.query(api.payments.status, { cardPaymentId })).toMatchObject({ status: 'succeeded', outcome: 'paid' })
+    expect(await contributionEntries(t)).toMatchObject([{ amountCents: 5_000, at: DUE, fromUserId: ava.userId }])
   })
 })
 
@@ -357,14 +357,16 @@ describe('the 2-day reminder', () => {
       details: { name: 'Waiting', contributionCents: 1_000, frequency: 'weekly', memberCount: 3 },
     })
     const { cancelsAt } = (await readAll(t)).groups.find((g) => g.name === 'Waiting')!
-    vi.setSystemTime(START + 15 * DAY_MS)
-    await t.mutation(internal.events.safetyCheck, {})
+    await runDue(t, START + 15 * DAY_MS)
     const { items } = await ben.as.query(api.notifications.list)
     expect(items.map((n) => [n.kind, n.at])).toEqual([
       ['groupCancelled', cancelsAt],
+      ['payoutAnnounced', DUE + 7 * DAY_MS],
+      ['contributionReminder', REMINDER + 7 * DAY_MS],
+      ['payoutAnnounced', DUE],
       ['contributionReminder', REMINDER],
     ])
-    expect(await remindersOf(ava)).toHaveLength(1)
+    expect(await remindersOf(ava)).toHaveLength(2)
     await expectWalletsAddUp(t)
   })
 })

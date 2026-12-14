@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../../convex/_generated/api'
@@ -10,10 +10,13 @@ import Button from '../components/Button'
 import Card from '../components/Card'
 import ChangingMoney from '../components/ChangingMoney'
 import ChangingText from '../components/ChangingText'
+import Debts from '../components/Debts'
 import DemoMenu from '../components/DemoMenu'
-import { CheckIcon, PotOutline } from '../components/Icons'
+import FrozenBanner from '../components/FrozenBanner'
+import { CheckIcon, LockIcon, PotOutline } from '../components/Icons'
 import Notice from '../components/Notice'
 import { OrganizerTag, StatusChip } from '../components/Tags'
+import { useNow } from '../lib/clock'
 import { errorKey } from '../lib/errors'
 import { formatDateTime, formatDay, formatDollars, formatMoney, formatPayoutTime } from '../lib/format'
 
@@ -29,18 +32,24 @@ export default function Dashboard() {
     <div className="flex flex-col gap-5">
       <h1 className="text-3xl font-bold break-words">{t('dashboard.greeting', { name: me.name })}</h1>
       <Notice />
+      {me.isFrozen && <FrozenBanner />}
 
       <div className="grid items-start gap-5 lg:grid-cols-[2.3fr_1fr]">
         <div className="flex min-w-0 flex-col gap-5">
           <section className="panel-teal relative overflow-hidden rounded-3xl p-6 text-white sm:p-8">
             <PotOutline className="absolute -top-4 -right-6 h-56 text-white/10" />
-            <div className="relative">
-              <h2 className="font-sans text-sm font-semibold tracking-widest text-outline uppercase">
-                {t('dashboard.wallet')}
-              </h2>
-              <p className="mt-2 font-display text-4xl font-bold sm:text-5xl">
-                <ChangingMoney cents={me.walletCents} />
-              </p>
+            <div className="relative flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="font-sans text-sm font-semibold tracking-widest text-outline uppercase">
+                  {t('dashboard.wallet')}
+                </h2>
+                <p className="mt-2 font-display text-4xl font-bold sm:text-5xl">
+                  <ChangingMoney cents={me.walletCents} />
+                </p>
+              </div>
+              <Button className="text-white hover:bg-white/10" onClick={() => void navigate('/transactions')}>
+                {t('nav.history')}
+              </Button>
             </div>
           </section>
 
@@ -48,14 +57,21 @@ export default function Dashboard() {
             <Card>
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-xl font-bold">{t('dashboard.createGroup')}</h2>
-                <Button variant="small" disabled={atLimit} onClick={() => void navigate('/groups/new')}>
+                <Button
+                  variant={me.isFrozen ? 'locked' : 'small'}
+                  disabled={atLimit || me.isFrozen}
+                  onClick={() => void navigate('/groups/new')}
+                >
+                  {me.isFrozen && <LockIcon className="size-4" />}
                   {t('dashboard.create')}
                 </Button>
               </div>
-              {atLimit && <p className="mt-2 text-sm">{t('errors.groupLimit')}</p>}
+              {me.isFrozen && <FrozenNote />}
+              {atLimit && !me.isFrozen && <p className="mt-2 text-sm">{t('errors.groupLimit')}</p>}
             </Card>
-            <JoinGroup />
+            <JoinGroup frozen={me.isFrozen} />
           </div>
+          {me.isFrozen && <Debts />}
 
           <Card>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -80,17 +96,23 @@ export default function Dashboard() {
         <div className="flex min-w-0 flex-col gap-5">
           <PendingInvites />
           <UnpaidContributions groups={mine.groups} />
+          {!me.isFrozen && <Debts />}
         </div>
       </div>
 
-      <Clock offsetMs={me.clock.offsetMs} tAt={me.clock.tAt} />
+      <Clock tAt={me.clock.tAt} />
       {me.isAdmin && <DemoMenu />}
     </div>
   )
 }
 
+function FrozenNote() {
+  const { t } = useTranslation()
+  return <p className="mt-2 text-sm text-error">{t('frozen.unavailable')}</p>
+}
+
 /** Join group: an invite code opens the group's details to review. */
-function JoinGroup() {
+function JoinGroup({ frozen }: { frozen: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const enterCode = useMutation(api.invites.enterCode)
@@ -120,6 +142,7 @@ function JoinGroup() {
         <div className="flex min-w-56 flex-1 items-center gap-2">
           <input
             id="invite-code"
+            disabled={frozen}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder={t('dashboard.codePlaceholder')}
@@ -127,15 +150,17 @@ function JoinGroup() {
             autoCapitalize="characters"
             spellCheck={false}
             aria-invalid={error !== null}
-            className={`w-full min-w-0 rounded-xl border-2 border-dashed px-3 py-2 outline-none placeholder:text-muted focus:border-teal-dark ${
+            className={`w-full min-w-0 rounded-xl border-2 border-dashed px-3 py-2 outline-none placeholder:text-muted focus:border-teal-dark disabled:cursor-not-allowed disabled:bg-gray-100 ${
               error === null ? 'border-teal-tag' : 'border-error bg-error-soft'
             }`}
           />
-          <Button type="submit" variant="small" disabled={busy || code.trim() === ''}>
+          <Button type="submit" variant={frozen ? 'locked' : 'small'} disabled={frozen || busy || code.trim() === ''}>
+            {frozen && <LockIcon className="size-4" />}
             {t('dashboard.join')}
           </Button>
         </div>
       </form>
+      {frozen && <FrozenNote />}
       {error !== null && (
         <p role="alert" className="mt-2 text-sm font-semibold text-error">
           {error}
@@ -291,18 +316,13 @@ function GroupCard({ group }: { group: GroupSummary }) {
   )
 }
 
-// MoneyPot time for display only: the device clock plus the demo offset.
-function Clock({ offsetMs, tAt }: { offsetMs: number; tAt: number | undefined }) {
+function Clock({ tAt }: { tAt: number | undefined }) {
   const { t } = useTranslation()
-  const [deviceNow, setDeviceNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setDeviceNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = useNow()
   return (
     <Card>
       <h2 className="text-lg font-bold">{t('dashboard.clock')}</h2>
-      <p className="mt-1 text-lg">{formatDateTime(deviceNow + offsetMs, true)}</p>
+      <p className="mt-1 text-lg">{now === null ? t('app.loading') : formatDateTime(now, true)}</p>
       {tAt !== undefined && <p className="mt-1 text-sm">{t('dashboard.nextT', { time: formatDateTime(tAt) })}</p>}
     </Card>
   )

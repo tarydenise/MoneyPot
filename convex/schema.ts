@@ -43,6 +43,7 @@ export const notificationKind = v.union(
   v.literal('inviteDeclined'),
   v.literal('groupCancelled'),
   v.literal('contributionReminder'),
+  v.literal('payoutAnnounced'),
 )
 export const cardPaymentStatus = v.union(
   v.literal('open'),
@@ -50,14 +51,15 @@ export const cardPaymentStatus = v.union(
   v.literal('cancelled'),
   v.literal('failed'),
 )
-// What a successful card payment did. toWallet: the user couldn't create or
-// join any more, so their security deposit went to their wallet. paid: a
-// contribution was paid.
+// What a successful card payment did. toWallet: the money went to the payer's
+// wallet, because they couldn't create or join any more, or the debt's owed
+// amount had changed. paid: a contribution was paid. repaid: a debt was repaid.
 export const cardPaymentOutcome = v.union(
   v.literal('created'),
   v.literal('joined'),
   v.literal('toWallet'),
   v.literal('paid'),
+  v.literal('repaid'),
 )
 export const seedKey = v.union(v.literal('ava'), v.literal('ben'), v.literal('casey'))
 
@@ -76,11 +78,13 @@ export const moneyEntryKind = v.union(
 )
 // Where money in an entry comes from and goes to. A wallet side carries the
 // wallet's user; the wallet changes in the same mutation that writes the entry.
+// held: card money for a debt that had changed, on its way to the payer's wallet.
 export const moneySide = v.union(
   v.literal('wallet'),
   v.literal('card'),
   v.literal('group'),
   v.literal('securityDeposit'),
+  v.literal('held'),
   v.literal('bank'),
   v.literal('seed'),
 )
@@ -171,7 +175,7 @@ export default defineSchema({
     chosenBy: v.optional(v.union(v.literal('request'), v.literal('draw'))),
   })
     .index('by_group_number', ['groupId', 'number'])
-    .index('by_dueAt', ['dueAt'])
+    .index('by_processedAt_dueAt', ['processedAt', 'dueAt'])
     .index('by_remindAt', ['remindAt']),
 
   // Made when a round becomes the current round.
@@ -251,6 +255,8 @@ export default defineSchema({
     toKind: moneySide,
     toUserId: v.optional(v.id('users')),
     groupId: v.optional(v.id('groups')),
+    // The round the money belongs to. On a debt repayment, the round whose pot
+    // repaid it; its groupId is always the debt's own group.
     roundId: v.optional(v.id('rounds')),
     autopay: v.optional(v.boolean()),
     debtId: v.optional(v.id('debts')),
@@ -339,11 +345,14 @@ export default defineSchema({
     eventId: v.string(),
   }).index('by_eventId', ['eventId']),
 
-  // At most one row: the scheduled job waiting for the next event. runAt is
-  // real server time. Kept apart from appClock, which every screen reads.
+  // At most one row: the scheduled job waiting for the next event, or the
+  // payout deadline's card check while it runs. runAt is real server time.
+  // Kept apart from appClock, which every screen reads.
   scheduledJob: defineTable({
     jobId: v.id('_scheduled_functions'),
     runAt: v.number(),
+    // The payout deadline (its dueAt) whose card payments are being checked.
+    cardCheckFor: v.optional(v.number()),
   }),
 
   // One row: MoneyPot's clock and demo settings.

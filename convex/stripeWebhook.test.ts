@@ -120,6 +120,7 @@ describe('a late security deposit for a new group', () => {
       status: 'succeeded',
       outcome: 'toWallet',
       groupId: undefined,
+      amountCents: 5_000,
     })
     expect(await walletOf(t, ava)).toBe(5_000)
     const { groups, deposits, entries } = await readAll(t)

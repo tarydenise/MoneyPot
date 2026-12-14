@@ -3,6 +3,7 @@ import { ConvexError, v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { getNow } from './lib/clock'
 import { requireUser } from './lib/currentUser'
+import { isFrozen } from './lib/debts'
 import {
   closeCardDeposits,
   getInvite,
@@ -18,13 +19,15 @@ import { frequency } from './schema'
 /**
  * Enters an invite code. It works only while the group is Joining, and saves
  * a pending invite to accept or decline. Pending invites don't count toward
- * the 5-group limit, so the limit is checked on accepting.
+ * the 5-group limit, so the limit is checked on accepting. A Frozen user can't
+ * join, so they can't enter one.
  */
 export const enterCode = mutation({
   args: { code: v.string() },
   returns: v.object({ groupId: v.id('groups'), isMember: v.boolean() }),
   handler: async (ctx, { code }) => {
     const user = await requireUser(ctx)
+    if (await isFrozen(ctx, user._id)) throw new ConvexError({ code: 'ACCOUNT_FROZEN' })
     const group = await ctx.db
       .query('groups')
       .withIndex('by_inviteCode', (q) => q.eq('inviteCode', code.trim().toUpperCase()))

@@ -143,7 +143,9 @@ describe('build check 8: automatic cancellation refunds every security deposit',
     expect((await jobs(t)).map((j) => j.scheduledTime)).toEqual([rounds[0].remindAt])
     await pass(t, 15 * DAY_MS)
     await t.mutation(internal.events.safetyCheck, {})
-    expect(await statuses(t)).toEqual(['active'])
+    // Both rounds were paid out instead.
+    expect(await statuses(t)).toEqual(['completed'])
+    expect((await readAll(t)).history.some((h) => h.kind === 'cancel')).toBe(false)
   })
 })
 

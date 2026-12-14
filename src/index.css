@@ -42,6 +42,52 @@ h3 {
   background-image: linear-gradient(115deg, var(--color-teal-deep), var(--color-teal-dark) 45%, var(--color-teal-mid));
 }
 
+/* The gold frames and names of the payout announcement. */
+@utility gold-metal {
+  background-image: linear-gradient(115deg, #b9861f, #f7d774 22%, #c9962c 48%, #fff0b8 68%, #b9861f);
+}
+@utility gold-text {
+  background-image: linear-gradient(100deg, #d9a637, #f7d774 45%, #fff0b8);
+  background-clip: text;
+  color: transparent;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@utility animate-reveal {
+  animation: reveal 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes rays-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@utility spotlight-rays {
+  width: 200vmax;
+  height: 200vmax;
+  background: repeating-conic-gradient(rgb(247 201 94 / 0.22) 0 9deg, transparent 9deg 20deg);
+  mask-image: radial-gradient(circle, black, transparent 45%);
+  animation: rays-turn 60s linear infinite;
+}
+@keyframes coin-fall {
+  to {
+    transform: translateY(115vh) rotateY(3turn);
+  }
+}
+@utility spotlight-coin {
+  animation: coin-fall 3.6s linear var(--delay) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-reveal,
+  .spotlight-rays,
+  .spotlight-coin {
+    animation: none;
+  }
+}
+
 /* A changed value's brief highlight. */
 @keyframes value-changed {
   from {

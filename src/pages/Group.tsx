@@ -13,6 +13,7 @@ import ChangingText from '../components/ChangingText'
 import { PotOutline } from '../components/Icons'
 import Notice from '../components/Notice'
 import OrganizerSettings from '../components/OrganizerSettings'
+import PayoutBanner from '../components/PayoutBanner'
 import { MyContributions, ThisRound } from '../components/RoundPanels'
 import { OrganizerTag, StatusChip } from '../components/Tags'
 import { formatDay, formatDollars, formatMoney, formatPayoutTime } from '../lib/format'
@@ -34,6 +35,7 @@ export default function Group() {
         <>
           <Notice />
           <Header group={group} />
+          <PayoutBanner group={group} />
           <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.35fr_1fr]">
             <div className="flex min-w-0 flex-col gap-5">
               {group.myDeposit !== null && <DepositIndicator deposit={group.myDeposit} />}
@@ -193,11 +195,12 @@ function Records({ group }: { group: GroupPage }) {
                   <div className="min-w-0">
                     <p className="font-semibold">{t(`money.${entry.kind}`)}</p>
                     <p className="text-sm break-words text-muted">
-                      {entry.name} · {formatDay(entry.at)}
+                      {entry.toName === null ? entry.name : `${entry.name} → ${entry.toName}`} · {formatDay(entry.at)}
                     </p>
                   </div>
-                  <span className={`font-semibold whitespace-nowrap ${entry.paidOut ? '' : 'text-paid'}`}>
-                    {entry.paidOut ? '−' : '+'}
+                  {/* A debt repayment goes between two wallets, so it has no sign: the group balance doesn't change. */}
+                  <span className={`font-semibold whitespace-nowrap ${entry.paidOut || entry.toName !== null ? '' : 'text-paid'}`}>
+                    {entry.toName === null && (entry.paidOut ? '−' : '+')}
                     {formatMoney(entry.amountCents)}
                   </span>
                 </li>

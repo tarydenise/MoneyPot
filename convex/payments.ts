@@ -4,9 +4,10 @@ import type { Doc, Id } from './_generated/dataModel'
 import { internalMutation, internalQuery, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { getNow } from './lib/clock'
 import { requireUser } from './lib/currentUser'
+import { checkCanRepay, isFrozen, openCardRepaymentOf, owedCents, repayDebt } from './lib/debts'
 import { checkCanCreate, createGroup, isAtGroupLimit, joinGroup, joinProblem } from './lib/groups'
 import { getWallet, moveMoney } from './lib/money'
-import { checkCanPay, isPastDeadline, openCardPaymentOf, recordContribution } from './lib/rounds'
+import { checkCanPay, openCardPaymentOf, recordContribution } from './lib/rounds'
 import { cardPaymentOutcome, cardPaymentStatus, groupDetails, paySource } from './schema'
 
 // The database side of card payments. The Stripe calls are in paymentsActions.ts.
@@ -27,6 +28,7 @@ const payerOf = (user: Doc<'users'>) => ({
 const openPayment = v.object({
   id: v.id('cardPayments'),
   stripePaymentIntentId: v.string(),
+  amountCents: v.optional(v.number()),
   groupDraft: v.optional(groupDetails),
 })
 
@@ -151,6 +153,58 @@ export const saveOpenContribution = internalMutation({
   },
 })
 
+/** The same before repaying a debt, in full. */
+export const prepareDebt = internalQuery({
+  args: { debtId: v.id('debts'), source: paySource },
+  returns: v.object({ payer: v.object(payer), open: v.array(openPayment), amountCents: v.number() }),
+  handler: async (ctx, { debtId, source }) => {
+    const user = await requireUser(ctx)
+    const { debt, owedCents: amountCents } = await checkCanRepay(ctx, debtId, user._id)
+    if (source === 'wallet' && (await getWallet(ctx, user._id)).balanceCents < amountCents) {
+      throw new ConvexError({ code: 'WALLET_TOO_LOW' })
+    }
+    const open = await openCardRepaymentOf(ctx, debt)
+    return {
+      payer: payerOf(user),
+      open:
+        open === null
+          ? []
+          : [{ id: open._id, stripePaymentIntentId: open.stripePaymentIntentId, amountCents: open.amountCents }],
+      amountCents,
+    }
+  },
+})
+
+/**
+ * Records a debt repayment opened at Stripe. Checks again, because a pot may
+ * have repaid some of the debt meanwhile. A debt has one open card payment at
+ * most, so it can't be charged twice.
+ */
+export const saveOpenDebt = internalMutation({
+  args: {
+    userId: v.id('users'),
+    stripePaymentIntentId: v.string(),
+    debtId: v.id('debts'),
+    amountCents: v.number(),
+  },
+  returns: v.id('cardPayments'),
+  handler: async (ctx, { userId, stripePaymentIntentId, debtId, amountCents }) => {
+    const { debt, owedCents: owed } = await checkCanRepay(ctx, debtId, userId)
+    if (owed !== amountCents) throw new ConvexError({ code: 'DEBT_CHANGED' })
+    if ((await openCardRepaymentOf(ctx, debt)) !== null) throw new ConvexError({ code: 'CARD_PAYMENT_OPEN' })
+    return await ctx.db.insert('cardPayments', {
+      userId,
+      stripePaymentIntentId,
+      purpose: 'debtRepayment',
+      amountCents,
+      status: 'open',
+      groupId: debt.groupId,
+      debtId,
+      createdAt: await getNow(ctx),
+    })
+  },
+})
+
 export const saveCustomer = internalMutation({
   args: { userId: v.id('users'), stripeCustomerId: v.string() },
   returns: v.null(),
@@ -197,17 +251,19 @@ async function findPayment(ctx: MutationCtx, stripePaymentIntentId: string) {
  * Records a payment that succeeded at Stripe, exactly once: a repeated event
  * ID, or a payment already recorded, changes nothing. A payment MoneyPot
  * doesn't know (the seed charge, or one from before a reset) is ignored.
+ * atDeadline is the payout deadline's card check.
  */
 export const recordSucceeded = internalMutation({
   args: {
     stripePaymentIntentId: v.string(),
     eventId: v.optional(v.string()),
+    atDeadline: v.optional(v.boolean()),
     savedCard: v.optional(
       v.object({ stripePaymentMethodId: v.string(), brand: v.string(), last4: v.string() }),
     ),
   },
   returns: v.null(),
-  handler: async (ctx, { stripePaymentIntentId, eventId, savedCard }) => {
+  handler: async (ctx, { stripePaymentIntentId, eventId, atDeadline = false, savedCard }) => {
     if (eventId !== undefined) {
       const seen = await ctx.db
         .query('stripeEvents')
@@ -218,10 +274,11 @@ export const recordSucceeded = internalMutation({
     }
     const payment = await findPayment(ctx, stripePaymentIntentId)
     if (payment === null || payment.status === 'succeeded') return null
-    if (payment.purpose === 'contribution' && !(await settleContribution(ctx, payment))) return null
+    if (payment.purpose === 'contribution' && !(await settleContribution(ctx, payment, atDeadline))) return null
     await ctx.db.patch('cardPayments', payment._id, { status: 'succeeded' })
     if (savedCard !== undefined) await saveCard(ctx, payment.userId, savedCard)
     if (payment.purpose === 'securityDeposit') await settleSecurityDeposit(ctx, payment)
+    if (payment.purpose === 'debtRepayment') await settleDebtRepayment(ctx, payment)
     return null
   },
 })
@@ -243,9 +300,9 @@ async function saveCard(
 // in the user's wallet when they can't create or join it any more.
 async function settleSecurityDeposit(ctx: MutationCtx, payment: Doc<'cardPayments'>) {
   const at = await getNow(ctx)
-  const { _id: cardPaymentId, userId, amountCents, groupDraft } = payment
+  const { _id: cardPaymentId, userId, groupDraft } = payment
 
-  if (groupDraft !== undefined && !(await isAtGroupLimit(ctx, userId))) {
+  if (groupDraft !== undefined && !(await isAtGroupLimit(ctx, userId)) && !(await isFrozen(ctx, userId))) {
     const groupId = await createGroup(ctx, userId, groupDraft, { source: 'card', cardPaymentId }, at)
     await ctx.db.patch('cardPayments', cardPaymentId, { groupId, outcome: 'created' })
     return
@@ -257,21 +314,47 @@ async function settleSecurityDeposit(ctx: MutationCtx, payment: Doc<'cardPayment
     return
   }
 
-  // Two entries in the user's own transaction history. No groupId: they never
-  // became a member, so the group ledger doesn't show them.
+  await cardToWallet(ctx, payment, 'securityDeposit', 'securityDeposit', at)
+}
+
+// The card repaid the debt in full, so the creditor gets it. If what's owed
+// changed while the payment was open (a pot repaid some or all of it), the
+// whole amount goes to the payer's wallet and the debt stays as it is.
+async function settleDebtRepayment(ctx: MutationCtx, payment: Doc<'cardPayments'>) {
+  const at = await getNow(ctx)
+  const { _id: cardPaymentId, amountCents } = payment
+  const debt = (await ctx.db.get('debts', payment.debtId!))!
+  if ((await owedCents(ctx, debt)) !== amountCents) {
+    await cardToWallet(ctx, payment, 'debtRepayment', 'held', at)
+    return
+  }
+  await repayDebt(ctx, debt, amountCents, { source: 'card', cardPaymentId }, at)
+  await ctx.db.patch('cardPayments', cardPaymentId, { outcome: 'repaid' })
+}
+
+// A card payment that came too late to be used goes to the payer's wallet: two
+// entries, the card charge then the refund, in their own transaction history.
+// They have no group or debt, so no group ledger shows them.
+async function cardToWallet(
+  ctx: MutationCtx,
+  { _id: cardPaymentId, userId, amountCents }: Doc<'cardPayments'>,
+  kind: 'securityDeposit' | 'debtRepayment',
+  through: 'securityDeposit' | 'held',
+  at: number,
+) {
   await moveMoney(ctx, {
-    kind: 'securityDeposit',
+    kind,
     amountCents,
     at,
     from: { kind: 'card', userId },
-    to: { kind: 'securityDeposit', userId },
+    to: { kind: through, userId },
     cardPaymentId,
   })
   await moveMoney(ctx, {
     kind: 'refund',
     amountCents,
     at,
-    from: { kind: 'securityDeposit', userId },
+    from: { kind: through, userId },
     to: { kind: 'wallet', userId },
     cardPaymentId,
   })
@@ -281,16 +364,18 @@ async function settleSecurityDeposit(ctx: MutationCtx, payment: Doc<'cardPayment
 /**
  * Records a contribution paid by card. Returns false, changing nothing, when
  * Stripe's result arrives at or after the payout deadline: the card payment
- * stays open for the payout deadline's card check (build spec section 4).
+ * stays open for the payout deadline's card check (build spec section 4). That
+ * check records it at the payout deadline's own time, before the pot.
  */
-async function settleContribution(ctx: MutationCtx, payment: Doc<'cardPayments'>): Promise<boolean> {
+async function settleContribution(ctx: MutationCtx, payment: Doc<'cardPayments'>, atDeadline: boolean): Promise<boolean> {
   const now = await getNow(ctx)
   const contribution = (await ctx.db.get('contributions', payment.contributionId!))!
-  if (contribution.status !== 'unpaid' || (await isPastDeadline(ctx, contribution, now))) {
+  const { dueAt } = (await ctx.db.get('rounds', contribution.roundId))!
+  if (contribution.status !== 'unpaid' || (now >= dueAt && !atDeadline)) {
     console.warn(`Contribution payment ${payment.stripePaymentIntentId} is held for the payout deadline card check.`)
     return false
   }
-  await recordContribution(ctx, contribution, { source: 'card', cardPaymentId: payment._id }, now)
+  await recordContribution(ctx, contribution, { source: 'card', cardPaymentId: payment._id }, Math.min(now, dueAt))
   await ctx.db.patch('cardPayments', payment._id, { outcome: 'paid' })
   return true
 }
@@ -304,12 +389,13 @@ export const status = query({
       status: cardPaymentStatus,
       outcome: v.optional(cardPaymentOutcome),
       groupId: v.optional(v.id('groups')),
+      amountCents: v.number(),
     }),
   ),
   handler: async (ctx, { cardPaymentId }) => {
     const userId = await getAuthUserId(ctx)
     const payment = await ctx.db.get('cardPayments', cardPaymentId)
     if (userId === null || payment === null || payment.userId !== userId) return null
-    return { status: payment.status, outcome: payment.outcome, groupId: payment.groupId }
+    return { status: payment.status, outcome: payment.outcome, groupId: payment.groupId, amountCents: payment.amountCents }
   },
 })

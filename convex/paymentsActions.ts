@@ -10,6 +10,7 @@ import { groupDetails } from './schema'
 
 const DEPOSIT_DESCRIPTION = 'MoneyPot security deposit'
 const CONTRIBUTION_DESCRIPTION = 'MoneyPot contribution'
+const DEBT_DESCRIPTION = 'MoneyPot debt repayment'
 
 // The Stripe side of card payments. Each step's database work is one
 // mutation in payments.ts.
@@ -37,10 +38,15 @@ async function customerFor(ctx: ActionCtx, stripe: Stripe, payer: Payer): Promis
   return customer
 }
 
-async function recordSuccess(ctx: ActionCtx, stripe: Stripe, stripePaymentIntentId: string, eventId?: string) {
+async function recordSuccess(
+  ctx: ActionCtx,
+  stripe: Stripe,
+  stripePaymentIntentId: string,
+  options: { eventId?: string; atDeadline?: boolean } = {},
+) {
   await ctx.runMutation(internal.payments.recordSucceeded, {
     stripePaymentIntentId,
-    eventId,
+    ...options,
     savedCard: await savedCardOf(stripe, stripePaymentIntentId),
   })
 }
@@ -102,9 +108,14 @@ async function openCardPayment<P extends OpenPayment>(
 
 // Cancels a payment at Stripe and records it, or records it as paid if it
 // already succeeded.
-async function closeAndRecord(ctx: ActionCtx, stripe: Stripe, stripePaymentIntentId: string) {
+async function closeAndRecord(
+  ctx: ActionCtx,
+  stripe: Stripe,
+  stripePaymentIntentId: string,
+  options: { atDeadline?: boolean } = {},
+) {
   const outcome = await closePayment(stripe, stripePaymentIntentId)
-  if (outcome === 'succeeded') await recordSuccess(ctx, stripe, stripePaymentIntentId)
+  if (outcome === 'succeeded') await recordSuccess(ctx, stripe, stripePaymentIntentId, options)
   else await ctx.runMutation(internal.payments.markCancelled, { stripePaymentIntentId })
   return outcome
 }
@@ -190,6 +201,18 @@ export const openContribution = action({
   },
 })
 
+// Paying from the wallet closes an open card payment for the same thing first.
+async function closeBeforeWallet(ctx: ActionCtx, open: OpenPayment[]) {
+  for (const { stripePaymentIntentId } of open) {
+    try {
+      await closeAndRecord(ctx, stripeClient(), stripePaymentIntentId)
+    } catch (error) {
+      console.error(`Closing the card payment ${stripePaymentIntentId} failed.`, error)
+      throw new ConvexError({ code: 'CARD_PAYMENT_OPEN' })
+    }
+  }
+}
+
 /**
  * Pays a contribution from the wallet. An open card payment for it is closed
  * at Stripe first, so the member can't pay twice. If that card payment had
@@ -201,15 +224,76 @@ export const payContributionFromWallet = action({
   returns: v.null(),
   handler: async (ctx, { contributionId }): Promise<null> => {
     const { open } = await ctx.runQuery(internal.payments.prepareContribution, { contributionId, source: 'wallet' })
-    for (const { stripePaymentIntentId } of open) {
-      try {
-        await closeAndRecord(ctx, stripeClient(), stripePaymentIntentId)
-      } catch (error) {
-        console.error(`Closing the card payment ${stripePaymentIntentId} failed.`, error)
-        throw new ConvexError({ code: 'CARD_PAYMENT_OPEN' })
-      }
-    }
+    await closeBeforeWallet(ctx, open)
     await ctx.runMutation(internal.contributions.payFromWallet, { contributionId })
+    return null
+  },
+})
+
+/**
+ * Opens the card payment that repays a debt in full. An open one for another
+ * amount is cancelled: a pot has repaid some of the debt since.
+ */
+export const openDebt = action({
+  args: { debtId: v.id('debts') },
+  returns: openResult,
+  handler: async (ctx, { debtId }): Promise<OpenResult> => {
+    const { payer, open, amountCents } = await ctx.runQuery(internal.payments.prepareDebt, { debtId, source: 'card' })
+    return await withStripe((stripe) =>
+      openCardPayment(ctx, stripe, {
+        payer,
+        amountCents,
+        description: DEBT_DESCRIPTION,
+        open,
+        isSame: (payment) => payment.amountCents === amountCents,
+        save: (stripePaymentIntentId) =>
+          ctx.runMutation(internal.payments.saveOpenDebt, {
+            userId: payer.userId,
+            stripePaymentIntentId,
+            debtId,
+            amountCents,
+          }),
+      }),
+    )
+  },
+})
+
+/**
+ * Repays a debt in full from the wallet, closing its open card payment first.
+ * If that had already succeeded, it's the one recorded, and the mutation then
+ * refuses the wallet with DEBT_REPAID.
+ */
+export const repayDebtFromWallet = action({
+  args: { debtId: v.id('debts') },
+  returns: v.null(),
+  handler: async (ctx, { debtId }): Promise<null> => {
+    const { open } = await ctx.runQuery(internal.payments.prepareDebt, { debtId, source: 'wallet' })
+    await closeBeforeWallet(ctx, open)
+    await ctx.runMutation(internal.debts.repayFromWallet, { debtId })
+    return null
+  },
+})
+
+/**
+ * The payout deadline's card check (build spec section 4). Checks every open
+ * card payment for the contributions due at once: one that succeeded is
+ * recorded Paid, and any other is cancelled and stays Unpaid. Then it runs the
+ * payout deadline. If Stripe can't settle one of them, this throws before the
+ * payout deadline runs, and the safety check tries again within a minute.
+ */
+export const checkCardsAtDeadline = internalAction({
+  args: { dueAt: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { dueAt }): Promise<null> => {
+    const open = await ctx.runQuery(internal.payouts.openCardPayments, { dueAt })
+    const stripe = stripeClient()
+    const results = await Promise.allSettled(open.map((id) => closeAndRecord(ctx, stripe, id, { atDeadline: true })))
+    const failed = results.filter((r) => r.status === 'rejected')
+    if (failed.length > 0) {
+      throw new Error(`The payout deadline waits: ${failed.length} card payments couldn't be checked. ${failed[0].reason}`)
+    }
+    // SR1 (Autopay): card autopay runs here.
+    await ctx.runMutation(internal.events.runJob, {})
     return null
   },
 })
@@ -251,7 +335,7 @@ export const handleWebhook = internalAction({
       return false
     }
     if (event.type === 'payment_intent.succeeded') {
-      await recordSuccess(ctx, stripe, event.data.object.id, event.id)
+      await recordSuccess(ctx, stripe, event.data.object.id, { eventId: event.id })
     }
     return true
   },

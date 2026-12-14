@@ -167,6 +167,14 @@ export const page = query({
       inviteCode: v.union(v.string(), v.null()),
       cancelsAt: v.number(),
       nextPayout,
+      // The latest announcement: the recipient's name, with no amount.
+      lastPayout: v.union(
+        v.null(),
+        v.object({ roundId: v.id('rounds'), round: v.number(), name: v.string(), at: v.number() }),
+      ),
+      // That pot, when the caller received it, from their own money entries:
+      // what went into their wallet, and what of it then repaid their debts.
+      myPot: v.union(v.null(), v.object({ potCents: v.number(), debtsRepaidCents: v.number() })),
       members: v.array(
         v.object({
           id: v.id('users'),
@@ -194,6 +202,8 @@ export const page = query({
           paidOut: v.boolean(),
           at: v.number(),
           name: v.string(),
+          // The creditor of a debt repayment.
+          toName: v.union(v.string(), v.null()),
         }),
       ),
       history: v.array(
@@ -235,7 +245,10 @@ export const page = query({
       .query('rounds')
       .withIndex('by_group_number', (q) => q.eq('groupId', groupId))
       .collect()
-    for (const { _id, number, recipientId } of rounds) {
+    let last: Doc<'rounds'> | null = null
+    for (const round of rounds) {
+      const { _id, number, recipientId } = round
+      if (round.processedAt !== undefined) last = round
       if (recipientId !== undefined) received.add(recipientId)
       const mine = await ctx.db
         .query('contributions')
@@ -281,7 +294,22 @@ export const page = query({
         paidOut,
         at: entry.at,
         name: await nameOf(paidOut ? entry.toUserId : entry.fromUserId),
+        toName: entry.kind === 'debtRepayment' ? await nameOf(entry.toUserId) : null,
       })
+    }
+
+    let myPot = null
+    const potEntry = entries.find((e) => e.kind === 'pot' && e.roundId === last?._id && e.toUserId === userId)
+    if (potEntry !== undefined) {
+      const paid = await ctx.db
+        .query('moneyEntries')
+        .withIndex('by_fromUser', (q) => q.eq('fromUserId', userId).eq('at', potEntry.at))
+        .collect()
+      const repayments = paid.filter((e) => e.kind === 'debtRepayment' && e.roundId === potEntry.roundId)
+      myPot = {
+        potCents: potEntry.amountCents,
+        debtsRepaidCents: repayments.reduce((sum, e) => sum + e.amountCents, 0),
+      }
     }
 
     const history = []
@@ -307,6 +335,8 @@ export const page = query({
       inviteCode: group.status === 'joining' ? group.inviteCode : null,
       cancelsAt: group.cancelsAt,
       nextPayout: toNextPayout(round),
+      lastPayout: last && { roundId: last._id, round: last.number, name: await nameOf(last.recipientId), at: last.processedAt! },
+      myPot,
       members,
       myContributions,
       myDeposit: deposit && { amountCents: deposit.amountCents, state: deposit.state },

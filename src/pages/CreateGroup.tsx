@@ -1,4 +1,4 @@
-import { useAction, useMutation } from 'convex/react'
+import { useAction, useMutation, useQuery } from 'convex/react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -15,6 +15,7 @@ import {
 import BackLink from '../components/BackLink'
 import Button from '../components/Button'
 import Field from '../components/Field'
+import FrozenBanner from '../components/FrozenBanner'
 import PayPanel from '../components/PayPanel'
 import { formatDollars, formatMoney } from '../lib/format'
 
@@ -23,6 +24,7 @@ const FREQUENCIES = ['weekly', 'biweekly', 'monthly'] as const
 export default function CreateGroup() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const me = useQuery(api.users.me)
   const createWithWallet = useMutation(api.groups.createWithWallet)
   const openCreate = useAction(api.paymentsActions.openCreate)
   const [name, setName] = useState('')
@@ -63,8 +65,19 @@ export default function CreateGroup() {
           payFromWallet={async () => openGroup(await createWithWallet({ details }))}
           openCardPayment={() => openCreate({ details })}
           onRecorded={openGroup}
-          toWalletReason={t('pay.toWalletCreate')}
+          toWalletReason={t(me?.isFrozen ? 'pay.toWalletFrozen' : 'pay.toWalletCreate')}
         />
+      </div>
+    )
+  }
+
+  if (!me) return <p>{t('app.loading')}</p>
+  if (me.isFrozen) {
+    return (
+      <div className="flex flex-col gap-4">
+        <BackLink label={t('nav.dashboard')} to="/dashboard" />
+        <h1 className="text-3xl font-bold">{t('createGroup.title')}</h1>
+        <FrozenBanner />
       </div>
     )
   }

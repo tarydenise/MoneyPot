@@ -37,7 +37,8 @@ export function ThisRound({ group }: { group: GroupPage }) {
           {t('group.round', { round: group.nextPayout.round, total: group.memberCount })}
         </h2>
         <span className="font-semibold text-muted">
-          <ChangingText value={t('round.paidOf', { paid, total: group.members.length })} />
+          {/* A new round starts its own count. */}
+          <ChangingText key={group.nextPayout.round} value={t('round.paidOf', { paid, total: group.members.length })} />
         </span>
       </div>
       <p className="mt-1 text-muted">{t('round.due', { time: formatPayoutTime(group.nextPayout.dueAt) })}</p>

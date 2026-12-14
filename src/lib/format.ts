@@ -22,6 +22,12 @@ export function formatDateTime(ms: number, withSeconds = false): string {
   }).format(new Date(ms))
 }
 
+/** The time left as minutes and seconds, for example 01:36. */
+export function formatCountdown(ms: number): string {
+  const seconds = Math.ceil(ms / 1_000)
+  return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':')
+}
+
 /** A short date, for example Dec 9. */
 export function formatDay(ms: number): string {
   return new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric' }).format(new Date(ms))
