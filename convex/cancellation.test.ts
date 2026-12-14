@@ -138,7 +138,9 @@ describe('build check 8: automatic cancellation refunds every security deposit',
   test('a group that started is not cancelled', async () => {
     const { t, ava, groupId } = await joiningGroup()
     await ava.as.mutation(api.groups.closeJoining, { groupId })
-    expect(await jobs(t)).toEqual([])
+    // The job moves on from the cancellation to round 1's reminder.
+    const { rounds } = await readAll(t)
+    expect((await jobs(t)).map((j) => j.scheduledTime)).toEqual([rounds[0].remindAt])
     await pass(t, 15 * DAY_MS)
     await t.mutation(internal.events.safetyCheck, {})
     expect(await statuses(t)).toEqual(['active'])

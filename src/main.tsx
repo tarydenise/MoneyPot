@@ -14,6 +14,7 @@ import Group from './pages/Group'
 import Home from './pages/Home'
 import Invite from './pages/Invite'
 import LogIn from './pages/LogIn'
+import PayContribution from './pages/PayContribution'
 import SignUp from './pages/SignUp'
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string)
@@ -31,6 +32,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/groups/new" element={<CreateGroup />} />
             <Route path="/groups/:groupId" element={<Group />} />
             <Route path="/invites/:groupId" element={<Invite />} />
+            <Route path="/contributions/:contributionId/pay" element={<PayContribution />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

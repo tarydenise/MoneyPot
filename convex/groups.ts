@@ -14,8 +14,9 @@ import {
   startGroup,
 } from './lib/groups'
 import { MEMBERS_MIN } from './lib/groupRules'
+import { currentRound } from './lib/rounds'
 import { scheduleNextEvent } from './lib/schedule'
-import { depositState, frequency, groupDetails, groupStatus, moneyEntryKind } from './schema'
+import { contributionStatus, depositState, frequency, groupDetails, groupStatus, moneyEntryKind } from './schema'
 
 /** Create group, with the security deposit paid from the wallet. */
 export const createWithWallet = mutation({
@@ -61,22 +62,12 @@ export const cancel = mutation({
   },
 })
 
-// The current round is the lowest-numbered round not yet processed.
-async function currentRound(ctx: QueryCtx, groupId: Id<'groups'>) {
-  return await ctx.db
-    .query('rounds')
-    .withIndex('by_group_number', (q) => q.eq('groupId', groupId))
-    .filter((q) => q.eq(q.field('processedAt'), undefined))
-    .first()
-}
-
 const nextPayout = v.union(v.null(), v.object({ round: v.number(), dueAt: v.number() }))
 
-async function getNextPayout(ctx: QueryCtx, group: Doc<'groups'>) {
-  if (group.status !== 'active') return null
-  const round = await currentRound(ctx, group._id)
-  return round && { round: round.number, dueAt: round.dueAt }
-}
+const activeRound = async (ctx: QueryCtx, group: Doc<'groups'>) =>
+  group.status === 'active' ? await currentRound(ctx, group._id) : null
+
+const toNextPayout = (round: Doc<'rounds'> | null) => round && { round: round.number, dueAt: round.dueAt }
 
 const AVATARS_SHOWN = 4
 
@@ -99,6 +90,8 @@ export const listMine = query({
         isOrganizer: v.boolean(),
         cancelsAt: v.number(),
         nextPayout,
+        // The caller's own contribution for the current round.
+        myContribution: v.union(v.null(), v.object({ id: v.id('contributions'), status: contributionStatus })),
       }),
     ),
   }),
@@ -121,6 +114,13 @@ export const listMine = query({
       for (const member of members.slice(0, AVATARS_SHOWN)) {
         memberNames.push((await ctx.db.get('users', member.userId))?.name ?? '')
       }
+      const round = await activeRound(ctx, group)
+      const contribution =
+        round &&
+        (await ctx.db
+          .query('contributions')
+          .withIndex('by_round_user', (q) => q.eq('roundId', round._id).eq('userId', userId))
+          .unique())
       groups.push({
         id: group._id,
         name: group.name,
@@ -132,7 +132,8 @@ export const listMine = query({
         memberNames,
         isOrganizer: group.organizerId === userId,
         cancelsAt: group.cancelsAt,
-        nextPayout: await getNextPayout(ctx, group),
+        nextPayout: toNextPayout(round),
+        myContribution: contribution && { id: contribution._id, status: contribution.status },
       })
     }
     return { openCount, groups }
@@ -160,12 +161,30 @@ export const page = query({
       frequency,
       memberCount: v.number(),
       fullPotCents: v.number(),
+      balanceCents: v.number(),
       isOrganizer: v.boolean(),
       // Only while Joining, when the code works.
       inviteCode: v.union(v.string(), v.null()),
       cancelsAt: v.number(),
       nextPayout,
-      members: v.array(v.object({ id: v.id('users'), name: v.string(), isOrganizer: v.boolean() })),
+      members: v.array(
+        v.object({
+          id: v.id('users'),
+          name: v.string(),
+          isOrganizer: v.boolean(),
+          paidThisRound: v.boolean(),
+          receivedPot: v.boolean(),
+        }),
+      ),
+      // The caller's own, by round. No one else sees who missed a round.
+      myContributions: v.array(
+        v.object({
+          id: v.id('contributions'),
+          round: v.number(),
+          status: contributionStatus,
+          coveredByDeposit: v.boolean(),
+        }),
+      ),
       myDeposit: v.union(v.null(), v.object({ amountCents: v.number(), state: depositState })),
       ledger: v.array(
         v.object({
@@ -201,12 +220,45 @@ export const page = query({
       return names.get(id)!
     }
 
+    const round = await activeRound(ctx, group)
+    const paid = new Set<Id<'users'>>()
+    if (round !== null) {
+      const contributions = await ctx.db
+        .query('contributions')
+        .withIndex('by_round', (q) => q.eq('roundId', round._id))
+        .collect()
+      for (const c of contributions) if (c.status === 'paid') paid.add(c.userId)
+    }
+    const received = new Set<Id<'users'>>()
+    const myContributions = []
+    const rounds = await ctx.db
+      .query('rounds')
+      .withIndex('by_group_number', (q) => q.eq('groupId', groupId))
+      .collect()
+    for (const { _id, number, recipientId } of rounds) {
+      if (recipientId !== undefined) received.add(recipientId)
+      const mine = await ctx.db
+        .query('contributions')
+        .withIndex('by_round_user', (q) => q.eq('roundId', _id).eq('userId', userId))
+        .unique()
+      if (mine !== null) {
+        myContributions.push({
+          id: mine._id,
+          round: number,
+          status: mine.status,
+          coveredByDeposit: mine.coveredByDeposit,
+        })
+      }
+    }
+
     const members = []
     for (const member of await getMemberships(ctx, groupId)) {
       members.push({
         id: member.userId,
         name: await nameOf(member.userId),
         isOrganizer: member.userId === group.organizerId,
+        paidThisRound: paid.has(member.userId),
+        receivedPot: received.has(member.userId),
       })
     }
     const deposit = await ctx.db
@@ -250,11 +302,13 @@ export const page = query({
       frequency: group.frequency,
       memberCount: group.memberCount,
       fullPotCents: group.contributionCents * group.memberCount,
+      balanceCents: group.balanceCents,
       isOrganizer: group.organizerId === userId,
       inviteCode: group.status === 'joining' ? group.inviteCode : null,
       cancelsAt: group.cancelsAt,
-      nextPayout: await getNextPayout(ctx, group),
+      nextPayout: toNextPayout(round),
       members,
+      myContributions,
       myDeposit: deposit && { amountCents: deposit.amountCents, state: deposit.state },
       ledger,
       history,

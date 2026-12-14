@@ -1,5 +1,6 @@
 import type { MutationCtx } from '../_generated/server'
 import { cancelGroup } from './groups'
+import { sendReminders } from './rounds'
 import { nextEvent } from './schedule'
 
 /**
@@ -11,6 +12,7 @@ export async function runEventsUpTo(ctx: MutationCtx, until: number) {
   for (;;) {
     const event = await nextEvent(ctx)
     if (event === null || event.at > until) return
-    await cancelGroup(ctx, event.groupId, event.at)
+    if (event.kind === 'autoCancel') await cancelGroup(ctx, event.groupId, event.at)
+    else await sendReminders(ctx, event.roundId, event.at)
   }
 }

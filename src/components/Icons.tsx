@@ -63,6 +63,18 @@ export const BellIcon = ({ className }: { className?: string }) => (
   </LineIcon>
 )
 
+export const CheckIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className} strokeWidth="3.5">
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </LineIcon>
+)
+
+export const StarIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className} fill="currentColor">
+    <path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.3-5.6-3.1-5.6 3.1 1.2-6.3L3 9.6l6.3-.8Z" />
+  </LineIcon>
+)
+
 export const ShieldIcon = ({ className }: { className?: string }) => (
   <LineIcon className={className}>
     <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6Z" />

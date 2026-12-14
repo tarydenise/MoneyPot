@@ -86,6 +86,12 @@ export function payByCard(paymentIntentId: string, { save = false } = {}) {
   }
 }
 
+/** The card is declined at Stripe. The payment stays open, so another card can be tried. */
+export function declineCard(paymentIntentId: string) {
+  const payment = stripeState.payments.get(paymentIntentId)!
+  if (payment.status !== 'requires_payment_method') throw new Error(`Payment is ${payment.status}`)
+}
+
 export const charged = () => [...stripeState.payments.values()].filter((p) => p.status === 'succeeded')
 
 /** Stripe sends payment_intent.succeeded to the webhook. Returns the HTTP status. */

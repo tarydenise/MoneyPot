@@ -3,6 +3,7 @@ import type { Id, TableNames } from './_generated/dataModel'
 import { internalMutation, type MutationCtx } from './_generated/server'
 import { runEventsUpTo } from './lib/events'
 import { makeInviteCode } from './lib/inviteCode'
+import { openRound } from './lib/rounds'
 import { CASEY_NAME, SEED_ACCOUNTS } from './lib/seedAccounts'
 import { scheduleNextEvent } from './lib/schedule'
 import {
@@ -348,15 +349,7 @@ async function writeFamilySavings(
   })
 
   // Round 2 is the current round: everyone is Unpaid.
-  for (const userId of [ava, ben, casey]) {
-    await ctx.db.insert('contributions', {
-      roundId: round2,
-      groupId,
-      userId,
-      status: 'unpaid',
-      coveredByDeposit: false,
-    })
-  }
+  await openRound(ctx, round2, [ava, ben, casey])
 
   // Ben's open payout request for round 2, made earlier on Day 0, with Casey's yes vote.
   const requestId = await ctx.db.insert('payoutRequests', {

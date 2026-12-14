@@ -38,12 +38,26 @@ export const depositState = v.union(
   v.literal('refunded'),
   v.literal('returned'),
 )
-export const notificationKind = v.union(v.literal('memberJoined'), v.literal('inviteDeclined'), v.literal('groupCancelled'))
+export const notificationKind = v.union(
+  v.literal('memberJoined'),
+  v.literal('inviteDeclined'),
+  v.literal('groupCancelled'),
+  v.literal('contributionReminder'),
+)
 export const cardPaymentStatus = v.union(
   v.literal('open'),
   v.literal('succeeded'),
   v.literal('cancelled'),
   v.literal('failed'),
+)
+// What a successful card payment did. toWallet: the user couldn't create or
+// join any more, so their security deposit went to their wallet. paid: a
+// contribution was paid.
+export const cardPaymentOutcome = v.union(
+  v.literal('created'),
+  v.literal('joined'),
+  v.literal('toWallet'),
+  v.literal('paid'),
 )
 export const seedKey = v.union(v.literal('ava'), v.literal('ben'), v.literal('casey'))
 
@@ -148,13 +162,17 @@ export default defineSchema({
     groupId: v.id('groups'),
     number: v.number(),
     dueAt: v.number(),
+    // When members still Unpaid are reminded. Set while the round is the
+    // current one, and cleared once the reminder is sent.
+    remindAt: v.optional(v.number()),
     processedAt: v.optional(v.number()),
     recipientId: v.optional(v.id('users')),
     potCents: v.optional(v.number()),
     chosenBy: v.optional(v.union(v.literal('request'), v.literal('draw'))),
   })
     .index('by_group_number', ['groupId', 'number'])
-    .index('by_dueAt', ['dueAt']),
+    .index('by_dueAt', ['dueAt'])
+    .index('by_remindAt', ['remindAt']),
 
   // Made when a round becomes the current round.
   contributions: defineTable({
@@ -192,16 +210,15 @@ export default defineSchema({
     amountCents: v.number(),
     status: cardPaymentStatus,
     autopay: v.optional(v.boolean()),
-    // The group being joined. For a new group, it's set once the group exists.
+    // The group being joined or contributed to. For a new group, it's set once
+    // the group exists.
     groupId: v.optional(v.id('groups')),
     // A new group's details, kept until its security deposit is paid.
     groupDraft: v.optional(groupDetails),
     contributionId: v.optional(v.id('contributions')),
     debtId: v.optional(v.id('debts')),
     createdAt: v.number(),
-    // What a successful security deposit did. toWallet: the user couldn't
-    // create or join any more, so the money went to their wallet.
-    outcome: v.optional(v.union(v.literal('created'), v.literal('joined'), v.literal('toWallet'))),
+    outcome: v.optional(cardPaymentOutcome),
   })
     .index('by_paymentIntent', ['stripePaymentIntentId'])
     .index('by_user_status', ['userId', 'status'])

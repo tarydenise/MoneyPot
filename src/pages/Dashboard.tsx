@@ -9,12 +9,13 @@ import Avatar from '../components/Avatar'
 import Button from '../components/Button'
 import Card from '../components/Card'
 import ChangingMoney from '../components/ChangingMoney'
+import ChangingText from '../components/ChangingText'
 import DemoMenu from '../components/DemoMenu'
-import { PotOutline } from '../components/Icons'
+import { CheckIcon, PotOutline } from '../components/Icons'
 import Notice from '../components/Notice'
 import { OrganizerTag, StatusChip } from '../components/Tags'
 import { errorKey } from '../lib/errors'
-import { formatDateTime, formatDay, formatDollars, formatPayoutTime } from '../lib/format'
+import { formatDateTime, formatDay, formatDollars, formatMoney, formatPayoutTime } from '../lib/format'
 
 export default function Dashboard() {
   const { t } = useTranslation()
@@ -76,7 +77,10 @@ export default function Dashboard() {
             )}
           </Card>
         </div>
-        <PendingInvites />
+        <div className="flex min-w-0 flex-col gap-5">
+          <PendingInvites />
+          <UnpaidContributions groups={mine.groups} />
+        </div>
       </div>
 
       <Clock offsetMs={me.clock.offsetMs} tAt={me.clock.tAt} />
@@ -180,6 +184,51 @@ function PendingInvites() {
 
 type GroupSummary = FunctionReturnType<typeof api.groups.listMine>['groups'][number]
 
+/** The user's Unpaid contributions for the current rounds, the next one due first. */
+function UnpaidContributions({ groups }: { groups: GroupSummary[] }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const unpaid = groups
+    .flatMap(({ id, name, contributionCents, nextPayout, myContribution }) =>
+      nextPayout !== null && myContribution?.status === 'unpaid'
+        ? [{ id, name, contributionCents, dueAt: nextPayout.dueAt, contributionId: myContribution.id }]
+        : [],
+    )
+    .sort((a, b) => a.dueAt - b.dueAt)
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">{t('dashboard.unpaid')}</h2>
+        {unpaid.length > 0 && <span className="rounded-full bg-gold/30 px-3 py-0.5 font-semibold">{unpaid.length}</span>}
+      </div>
+      {unpaid.length === 0 && <p className="mt-3 text-muted">{t('dashboard.noUnpaid')}</p>}
+      <ul className="mt-3 flex flex-col gap-3">
+        {unpaid.map((item) => (
+          <li key={item.id} className="flex items-center gap-3 rounded-2xl bg-unpaid-soft p-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold break-words">{item.name}</p>
+              <p className="text-sm text-muted">
+                {t('dashboard.unpaidLine', {
+                  amount: formatMoney(item.contributionCents),
+                  time: formatPayoutTime(item.dueAt),
+                })}
+              </p>
+            </div>
+            <Button
+              variant="small"
+              className="shrink-0"
+              aria-label={t('dashboard.payFor', { group: item.name })}
+              onClick={() => void navigate(`/contributions/${item.contributionId}/pay`)}
+            >
+              {t('dashboard.pay')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 function GroupCard({ group }: { group: GroupSummary }) {
   const { t } = useTranslation()
   const extra = group.joinedCount - group.memberNames.length
@@ -214,6 +263,24 @@ function GroupCard({ group }: { group: GroupSummary }) {
           <p className="mt-3 rounded-xl bg-chip px-4 py-2.5 font-semibold text-chip-text">{t('group.waiting')}</p>
           <p className="mt-3 text-sm text-muted">{t('group.cancels', { date: formatDay(group.cancelsAt) })}</p>
         </>
+      )}
+      {group.nextPayout !== null && group.myContribution !== null && (
+        <p
+          className={`mt-3 flex items-center gap-1.5 rounded-xl px-4 py-2.5 font-semibold ${
+            group.myContribution.status === 'paid' ? 'bg-paid-soft text-paid' : 'bg-unpaid-soft text-unpaid'
+          }`}
+        >
+          {group.myContribution.status === 'paid' && <CheckIcon className="size-4 shrink-0" />}
+          <span className="min-w-0">
+            <ChangingText
+              value={
+                group.myContribution.status === 'paid'
+                  ? t('contribution.paid')
+                  : t('contribution.unpaidDue', { time: formatPayoutTime(group.nextPayout.dueAt) })
+              }
+            />
+          </span>
+        </p>
       )}
       {group.nextPayout !== null && (
         <p className="mt-3 text-sm text-muted">

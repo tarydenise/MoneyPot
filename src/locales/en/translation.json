@@ -43,7 +43,11 @@
     "notOrganizer": "Only the organizer can do that.",
     "notEnoughMembers": "A group needs at least 2 members to start.",
     "inviteGone": "This invite isn't open any more. Enter the code again to join.",
-    "alreadyMember": "You're already a member of this group."
+    "alreadyMember": "You're already a member of this group.",
+    "contributionNotFound": "This contribution doesn't exist, or it isn't yours.",
+    "contributionPaid": "This contribution is already paid.",
+    "deadlinePassed": "The payout deadline for this round has passed, so this contribution can't be paid any more.",
+    "cardPaymentOpen": "A card payment for this contribution is still open. Please try again in a moment."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
@@ -61,7 +65,12 @@
     "invites": "Pending invites",
     "noInvites": "No pending invites. Codes you enter show here until you accept or decline.",
     "inviteLine": "{{organizer}} · {{amount}} · {{frequency}}",
-    "review": "Review"
+    "review": "Review",
+    "unpaid": "Unpaid contributions",
+    "noUnpaid": "Nothing to pay right now.",
+    "unpaidLine": "{{amount}} · due {{time}}",
+    "pay": "Pay",
+    "payFor": "Pay {{group}}"
   },
   "groupStatus": {
     "joining": "Joining",
@@ -120,6 +129,7 @@
   },
   "pay": {
     "depositTitle": "Pay security deposit",
+    "contributionTitle": "Pay round {{round}} contribution",
     "wallet": "Wallet",
     "balance": "Balance {{amount}}",
     "balanceLow": "Balance {{amount}} · too low",
@@ -150,7 +160,8 @@
     "waiting": "Waiting for members",
     "cancels": "Cancels {{date}} if not started",
     "round": "Round {{round}} of {{total}}",
-    "nextPayout": "Next payout: {{time}}",
+    "nextPayout": "Next payout",
+    "balance": "Group balance",
     "payout": "Payout: {{time}}",
     "depositNote": "{{amount}} · only you see this",
     "depositState": {
@@ -166,6 +177,24 @@
     "ledger": "Group ledger",
     "history": "Group history",
     "joined": "You joined the group."
+  },
+  "round": {
+    "paidOf": "{{paid}} of {{total}} paid",
+    "due": "Due {{time}}",
+    "paid": "Paid",
+    "unpaid": "Unpaid",
+    "received": "Received the pot"
+  },
+  "contribution": {
+    "mine": "My contributions",
+    "onlyYou": "Only you see this.",
+    "round": "Round {{round}}",
+    "paid": "Paid",
+    "unpaid": "Unpaid",
+    "unpaidDue": "Unpaid · due {{time}}",
+    "missed": "Missed",
+    "missedCovered": "Missed — covered",
+    "done": "Contribution paid."
   },
   "organizer": {
     "title": "Organizer Settings",
@@ -205,7 +234,8 @@
     "empty": "Nothing yet.",
     "memberJoined": "{{name}} joined {{group}}.",
     "inviteDeclined": "{{name}} declined the invite to {{group}}.",
-    "groupCancelled": "{{group}} was cancelled. Your security deposit is back in your wallet."
+    "groupCancelled": "{{group}} was cancelled. Your security deposit is back in your wallet.",
+    "contributionReminder": "Your {{amount}} contribution to {{group}} is due {{time}}."
   },
   "invite": {
     "title": "You're invited to join",

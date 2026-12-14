@@ -102,3 +102,14 @@ export function payoutDueAt(
       : addDays(start, roundNumber * (frequency === 'weekly' ? 7 : 14))
   return mountainToMs(date, deadlineMinuteOfDay)
 }
+
+export const REMINDER_DAYS = 2
+
+/**
+ * When members still Unpaid are reminded: 2 calendar days before the payout
+ * day, at the payout deadline's Mountain Time clock time. Across a daylight
+ * saving change that isn't exactly 48 hours.
+ */
+export function reminderAt(dueAt: number): number {
+  return mountainToMs(addDays(mountainDate(dueAt), -REMINDER_DAYS), mountainMinuteOfDay(dueAt))
+}

@@ -4,9 +4,11 @@ import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { getClockSettings } from './clock'
 
 // MoneyPot's one scheduled job waits for the next due event. Payout
-// deadlines, reminders and room times join this list with their requirements.
+// deadlines and room times join this list with their requirements.
 
-export type DueEvent = { kind: 'autoCancel'; at: number; groupId: Id<'groups'> }
+export type DueEvent =
+  | { kind: 'autoCancel'; at: number; groupId: Id<'groups'> }
+  | { kind: 'reminder'; at: number; roundId: Id<'rounds'> }
 
 /** The earliest event that hasn't happened yet, in MoneyPot time. */
 export async function nextEvent(ctx: QueryCtx): Promise<DueEvent | null> {
@@ -14,7 +16,15 @@ export async function nextEvent(ctx: QueryCtx): Promise<DueEvent | null> {
     .query('groups')
     .withIndex('by_status_cancelsAt', (q) => q.eq('status', 'joining'))
     .first()
-  return group && { kind: 'autoCancel', at: group.cancelsAt, groupId: group._id }
+  // Rounds with no reminder waiting have no remindAt, which sorts before 0.
+  const round = await ctx.db
+    .query('rounds')
+    .withIndex('by_remindAt', (q) => q.gte('remindAt', 0))
+    .first()
+  const events: DueEvent[] = []
+  if (group !== null) events.push({ kind: 'autoCancel', at: group.cancelsAt, groupId: group._id })
+  if (round !== null) events.push({ kind: 'reminder', at: round.remindAt!, roundId: round._id })
+  return events.sort((a, b) => a.at - b.at)[0] ?? null
 }
 
 /**

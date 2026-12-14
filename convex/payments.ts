@@ -5,8 +5,9 @@ import { internalMutation, internalQuery, query, type MutationCtx, type QueryCtx
 import { getNow } from './lib/clock'
 import { requireUser } from './lib/currentUser'
 import { checkCanCreate, createGroup, isAtGroupLimit, joinGroup, joinProblem } from './lib/groups'
-import { moveMoney } from './lib/money'
-import { cardPaymentStatus, groupDetails } from './schema'
+import { getWallet, moveMoney } from './lib/money'
+import { checkCanPay, isPastDeadline, openCardPaymentOf, recordContribution } from './lib/rounds'
+import { cardPaymentOutcome, cardPaymentStatus, groupDetails, paySource } from './schema'
 
 // The database side of card payments. The Stripe calls are in paymentsActions.ts.
 
@@ -102,6 +103,54 @@ export const saveOpenJoin = internalMutation({
   },
 })
 
+/**
+ * Before a contribution is paid by card or from the wallet: refuses one the
+ * caller can't pay now, so it never reaches Stripe. Returns its open card
+ * payment, if there is one.
+ */
+export const prepareContribution = internalQuery({
+  args: { contributionId: v.id('contributions'), source: paySource },
+  returns: v.object({ payer: v.object(payer), open: v.array(openPayment), amountCents: v.number() }),
+  handler: async (ctx, { contributionId, source }) => {
+    const user = await requireUser(ctx)
+    const { contribution, group } = await checkCanPay(ctx, contributionId, user._id, await getNow(ctx))
+    if (source === 'wallet' && (await getWallet(ctx, user._id)).balanceCents < group.contributionCents) {
+      throw new ConvexError({ code: 'WALLET_TOO_LOW' })
+    }
+    const open = await openCardPaymentOf(ctx, contribution)
+    return {
+      payer: payerOf(user),
+      open: open === null ? [] : [{ id: open._id, stripePaymentIntentId: open.stripePaymentIntentId }],
+      amountCents: group.contributionCents,
+    }
+  },
+})
+
+/**
+ * Records a contribution payment opened at Stripe. Checks again, because the
+ * payout deadline may have passed or the contribution been paid meanwhile. A
+ * contribution has one open card payment at most, so it can't be charged twice.
+ */
+export const saveOpenContribution = internalMutation({
+  args: { userId: v.id('users'), stripePaymentIntentId: v.string(), contributionId: v.id('contributions') },
+  returns: v.id('cardPayments'),
+  handler: async (ctx, { userId, stripePaymentIntentId, contributionId }) => {
+    const now = await getNow(ctx)
+    const { contribution, group } = await checkCanPay(ctx, contributionId, userId, now)
+    if ((await openCardPaymentOf(ctx, contribution)) !== null) throw new ConvexError({ code: 'CARD_PAYMENT_OPEN' })
+    return await ctx.db.insert('cardPayments', {
+      userId,
+      stripePaymentIntentId,
+      purpose: 'contribution',
+      amountCents: group.contributionCents,
+      status: 'open',
+      groupId: group._id,
+      contributionId,
+      createdAt: now,
+    })
+  },
+})
+
 export const saveCustomer = internalMutation({
   args: { userId: v.id('users'), stripeCustomerId: v.string() },
   returns: v.null(),
@@ -169,6 +218,7 @@ export const recordSucceeded = internalMutation({
     }
     const payment = await findPayment(ctx, stripePaymentIntentId)
     if (payment === null || payment.status === 'succeeded') return null
+    if (payment.purpose === 'contribution' && !(await settleContribution(ctx, payment))) return null
     await ctx.db.patch('cardPayments', payment._id, { status: 'succeeded' })
     if (savedCard !== undefined) await saveCard(ctx, payment.userId, savedCard)
     if (payment.purpose === 'securityDeposit') await settleSecurityDeposit(ctx, payment)
@@ -228,6 +278,23 @@ async function settleSecurityDeposit(ctx: MutationCtx, payment: Doc<'cardPayment
   await ctx.db.patch('cardPayments', cardPaymentId, { outcome: 'toWallet' })
 }
 
+/**
+ * Records a contribution paid by card. Returns false, changing nothing, when
+ * Stripe's result arrives at or after the payout deadline: the card payment
+ * stays open for the payout deadline's card check (build spec section 4).
+ */
+async function settleContribution(ctx: MutationCtx, payment: Doc<'cardPayments'>): Promise<boolean> {
+  const now = await getNow(ctx)
+  const contribution = (await ctx.db.get('contributions', payment.contributionId!))!
+  if (contribution.status !== 'unpaid' || (await isPastDeadline(ctx, contribution, now))) {
+    console.warn(`Contribution payment ${payment.stripePaymentIntentId} is held for the payout deadline card check.`)
+    return false
+  }
+  await recordContribution(ctx, contribution, { source: 'card', cardPaymentId: payment._id }, now)
+  await ctx.db.patch('cardPayments', payment._id, { outcome: 'paid' })
+  return true
+}
+
 /** The caller's own card payment, watched by the pay screen until it's recorded. */
 export const status = query({
   args: { cardPaymentId: v.id('cardPayments') },
@@ -235,7 +302,7 @@ export const status = query({
     v.null(),
     v.object({
       status: cardPaymentStatus,
-      outcome: v.optional(v.union(v.literal('created'), v.literal('joined'), v.literal('toWallet'))),
+      outcome: v.optional(cardPaymentOutcome),
       groupId: v.optional(v.id('groups')),
     }),
   ),

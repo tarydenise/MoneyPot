@@ -1,6 +1,6 @@
 // The Mountain Time helpers behind the payout deadline and payout days.
 import { describe, expect, test } from 'vitest'
-import { addMonths, mountainMinuteOfDay, mountainToMs, payoutDueAt } from './lib/time'
+import { addMonths, mountainMinuteOfDay, mountainToMs, payoutDueAt, reminderAt } from './lib/time'
 
 const ELEVEN_45 = 11 * 60 + 45
 
@@ -38,6 +38,14 @@ describe('Mountain Time', () => {
     expect(payoutDueAt(start, 'monthly', 1, ELEVEN_45)).toBe(mountainToMs({ year: 2027, month: 2, day: 28 }, ELEVEN_45))
     expect(payoutDueAt(start, 'monthly', 2, ELEVEN_45)).toBe(mountainToMs({ year: 2027, month: 3, day: 31 }, ELEVEN_45))
     expect(payoutDueAt(start, 'monthly', 3, ELEVEN_45)).toBe(mountainToMs({ year: 2027, month: 4, day: 30 }, ELEVEN_45))
+  })
+
+  test('the 2-day reminder keeps the clock time across a daylight saving change', () => {
+    const at = (day: number) => mountainToMs({ year: 2027, month: 3, day }, ELEVEN_45)
+    expect(reminderAt(at(9))).toBe(at(7))
+    // Daylight saving starts on Mar 14, so this one is 47 hours before.
+    expect(reminderAt(at(15))).toBe(at(13))
+    expect(at(15) - reminderAt(at(15))).toBe(47 * 3_600_000)
   })
 
   test('biweekly adds 14 days per round', () => {

@@ -9,6 +9,7 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as contributions from "../contributions.js";
 import type * as crons from "../crons.js";
 import type * as demo from "../demo.js";
 import type * as demoActions from "../demoActions.js";
@@ -24,6 +25,7 @@ import type * as lib_groups from "../lib/groups.js";
 import type * as lib_inviteCode from "../lib/inviteCode.js";
 import type * as lib_money from "../lib/money.js";
 import type * as lib_notify from "../lib/notify.js";
+import type * as lib_rounds from "../lib/rounds.js";
 import type * as lib_schedule from "../lib/schedule.js";
 import type * as lib_seedAccounts from "../lib/seedAccounts.js";
 import type * as lib_stripe from "../lib/stripe.js";
@@ -43,6 +45,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  contributions: typeof contributions;
   crons: typeof crons;
   demo: typeof demo;
   demoActions: typeof demoActions;
@@ -58,6 +61,7 @@ declare const fullApi: ApiFromModules<{
   "lib/inviteCode": typeof lib_inviteCode;
   "lib/money": typeof lib_money;
   "lib/notify": typeof lib_notify;
+  "lib/rounds": typeof lib_rounds;
   "lib/schedule": typeof lib_schedule;
   "lib/seedAccounts": typeof lib_seedAccounts;
   "lib/stripe": typeof lib_stripe;

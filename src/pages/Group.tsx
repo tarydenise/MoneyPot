@@ -2,7 +2,7 @@ import { useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import { api } from '../../convex/_generated/api'
 import Avatar from '../components/Avatar'
 import BackLink from '../components/BackLink'
@@ -13,6 +13,7 @@ import ChangingText from '../components/ChangingText'
 import { PotOutline } from '../components/Icons'
 import Notice from '../components/Notice'
 import OrganizerSettings from '../components/OrganizerSettings'
+import { MyContributions, ThisRound } from '../components/RoundPanels'
 import { OrganizerTag, StatusChip } from '../components/Tags'
 import { formatDay, formatDollars, formatMoney, formatPayoutTime } from '../lib/format'
 
@@ -38,8 +39,13 @@ export default function Group() {
               {group.myDeposit !== null && <DepositIndicator deposit={group.myDeposit} />}
               <Members group={group} />
             </div>
-            <Records group={group} />
+            {/* On a phone, the round and its Pay button come before the ledger. */}
+            <div className="min-w-0 max-lg:order-last">
+              <Records group={group} />
+            </div>
             <div className="flex min-w-0 flex-col gap-5">
+              <ThisRound group={group} />
+              <MyContributions group={group} />
               {group.inviteCode !== null && <InviteCode code={group.inviteCode} cancelsAt={group.cancelsAt} />}
               {group.isOrganizer && group.status === 'joining' && (
                 <OrganizerSettings
@@ -58,6 +64,8 @@ export default function Group() {
 
 function Header({ group }: { group: GroupPage }) {
   const { t } = useTranslation()
+  // Set right after paying a contribution: the group balance before it.
+  const balanceFrom = (useLocation().state as { balanceFrom?: number } | null)?.balanceFrom
   return (
     <header className="panel-teal relative overflow-hidden rounded-3xl p-6 text-white sm:p-8">
       <PotOutline className="absolute -top-8 -right-10 h-64 text-white/10" />
@@ -66,23 +74,35 @@ function Header({ group }: { group: GroupPage }) {
           <h1 className="min-w-0 text-3xl font-bold break-words sm:text-4xl">{group.name}</h1>
           <StatusChip status={group.status} onDark />
         </div>
-        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-5">
+        <dl
+          className={`mt-6 grid grid-cols-2 gap-x-6 gap-y-4 ${
+            group.nextPayout === null ? 'md:grid-cols-5' : 'md:grid-cols-[1fr_1fr_1fr_1.8fr]'
+          }`}
+        >
           <Fact label={t('group.fullPot')} wide>
             <ChangingMoney cents={group.fullPotCents} className="text-gold" />
           </Fact>
-          <Fact label={t('group.contribution')}>{formatDollars(group.contributionCents)}</Fact>
-          <Fact label={t('group.frequency')}>{t(`frequency.${group.frequency}`)}</Fact>
-          <Fact label={t('group.members')}>
-            <ChangingText value={t('group.joinedOf', { joined: group.members.length, total: group.memberCount })} />
-          </Fact>
-          <Fact label={t('group.deposit')}>{formatDollars(group.contributionCents)}</Fact>
+          {group.nextPayout === null ? (
+            <>
+              <Fact label={t('group.contribution')}>{formatDollars(group.contributionCents)}</Fact>
+              <Fact label={t('group.frequency')}>{t(`frequency.${group.frequency}`)}</Fact>
+              <Fact label={t('group.members')}>
+                <ChangingText value={t('group.joinedOf', { joined: group.members.length, total: group.memberCount })} />
+              </Fact>
+              <Fact label={t('group.deposit')}>{formatDollars(group.contributionCents)}</Fact>
+            </>
+          ) : (
+            <>
+              <Fact label={t('group.balance')}>
+                <ChangingMoney cents={group.balanceCents} from={balanceFrom} />
+              </Fact>
+              <Fact label={t('group.contribution')}>{formatDollars(group.contributionCents)}</Fact>
+              <Fact label={t('group.nextPayout')} wide>
+                {formatPayoutTime(group.nextPayout.dueAt)}
+              </Fact>
+            </>
+          )}
         </dl>
-        {group.nextPayout !== null && (
-          <p className="mt-5 font-semibold">
-            {t('group.round', { round: group.nextPayout.round, total: group.memberCount })} ·{' '}
-            {t('group.nextPayout', { time: formatPayoutTime(group.nextPayout.dueAt) })}
-          </p>
-        )}
       </div>
     </header>
   )

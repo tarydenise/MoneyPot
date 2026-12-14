@@ -7,6 +7,7 @@ import { CANCEL_AFTER_DAYS, GROUP_LIMIT, groupDetailsProblem, type GroupDetails 
 import { makeInviteCode } from './inviteCode'
 import { moveMoney } from './money'
 import { notify } from './notify'
+import { openRound } from './rounds'
 import { scheduleNextEvent } from './schedule'
 import { DAY_MS, payoutDueAt } from './time'
 
@@ -137,10 +138,7 @@ export async function startGroup(ctx: MutationCtx, groupId: Id<'groups'>, at: nu
   for (let number = 1; number <= members.length; number++) {
     const dueAt = payoutDueAt(at, group.frequency, number, deadlineMinuteOfDay)
     const roundId = await ctx.db.insert('rounds', { groupId, number, dueAt })
-    if (number > 1) continue
-    for (const { userId } of members) {
-      await ctx.db.insert('contributions', { roundId, groupId, userId, status: 'unpaid', coveredByDeposit: false })
-    }
+    if (number === 1) await openRound(ctx, roundId, members.map((m) => m.userId))
   }
   await endJoining(ctx, groupId)
   await scheduleNextEvent(ctx)

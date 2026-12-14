@@ -18,6 +18,10 @@ const CODES: Record<string, string> = {
   NOT_ENOUGH_MEMBERS: 'errors.notEnoughMembers',
   INVITE_GONE: 'errors.inviteGone',
   ALREADY_MEMBER: 'errors.alreadyMember',
+  CONTRIBUTION_NOT_FOUND: 'errors.contributionNotFound',
+  CONTRIBUTION_PAID: 'errors.contributionPaid',
+  DEADLINE_PASSED: 'errors.deadlinePassed',
+  CARD_PAYMENT_OPEN: 'errors.cardPaymentOpen',
   PAYMENT_FAILED: 'errors.paymentFailed',
 }
 

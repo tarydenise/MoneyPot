@@ -103,7 +103,7 @@ describe('creating a group', () => {
       myDeposit: { amountCents: 5_000, state: 'unused' },
     })
     expect(page.inviteCode).toMatch(/^[A-Z2-9]{6}$/)
-    expect(page.members).toEqual([{ id: ava.userId, name: 'Ava', isOrganizer: true }])
+    expect(page.members).toMatchObject([{ id: ava.userId, name: 'Ava', isOrganizer: true }])
     expect(page.ledger).toMatchObject([{ kind: 'securityDeposit', amountCents: 5_000, paidOut: false, name: 'Ava' }])
     // The organizer's join is the first event in group history.
     expect(page.history).toMatchObject([{ kind: 'join', name: 'Ava' }])

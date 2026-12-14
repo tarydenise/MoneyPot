@@ -8,6 +8,9 @@ import { action, internalAction, type ActionCtx } from './_generated/server'
 import { closePayment, ensureCustomer, openPayment, savedCardOf, savedCardSession, stripeClient } from './lib/stripe'
 import { groupDetails } from './schema'
 
+const DEPOSIT_DESCRIPTION = 'MoneyPot security deposit'
+const CONTRIBUTION_DESCRIPTION = 'MoneyPot contribution'
+
 // The Stripe side of card payments. Each step's database work is one
 // mutation in payments.ts.
 
@@ -56,14 +59,15 @@ async function withStripe<T>(run: (stripe: Stripe) => Promise<T>): Promise<T> {
 
 type OpenPayment = { id: Id<'cardPayments'>; stripePaymentIntentId: string }
 
-// Opens a security deposit payment, or reuses the one already open for the
-// same thing. Any other is cancelled, so a user has one open at a time.
-async function openDeposit<P extends OpenPayment>(
+// Opens a card payment, or reuses the one already open for the same thing. Any
+// other in `open` is cancelled.
+async function openCardPayment<P extends OpenPayment>(
   ctx: ActionCtx,
   stripe: Stripe,
   options: {
     payer: Payer
     amountCents: number
+    description: string
     open: P[]
     isSame: (payment: P) => boolean
     save: (stripePaymentIntentId: string) => Promise<Id<'cardPayments'>>
@@ -85,7 +89,7 @@ async function openDeposit<P extends OpenPayment>(
     if (paid && same) return { cardPaymentId: old.id }
   }
   if (result === undefined) {
-    const payment = await openPayment(stripe, customer, options.amountCents, 'MoneyPot security deposit')
+    const payment = await openPayment(stripe, customer, options.amountCents, options.description)
     try {
       result = { cardPaymentId: await options.save(payment.id), clientSecret: payment.client_secret! }
     } catch (error) {
@@ -115,9 +119,10 @@ export const openCreate = action({
   handler: async (ctx, { details }): Promise<OpenResult> => {
     const { payer, open } = await ctx.runQuery(internal.payments.prepareCreate, { details })
     return await withStripe((stripe) =>
-      openDeposit(ctx, stripe, {
+      openCardPayment(ctx, stripe, {
         payer,
         amountCents: details.contributionCents,
+        description: DEPOSIT_DESCRIPTION,
         open,
         isSame: ({ groupDraft }) =>
           groupDraft !== undefined &&
@@ -142,15 +147,70 @@ export const openJoin = action({
   handler: async (ctx, { groupId }): Promise<OpenResult> => {
     const { payer, open, amountCents } = await ctx.runQuery(internal.payments.prepareJoin, { groupId })
     return await withStripe((stripe) =>
-      openDeposit(ctx, stripe, {
+      openCardPayment(ctx, stripe, {
         payer,
         amountCents,
+        description: DEPOSIT_DESCRIPTION,
         open,
         isSame: () => true,
         save: (stripePaymentIntentId) =>
           ctx.runMutation(internal.payments.saveOpenJoin, { userId: payer.userId, stripePaymentIntentId, groupId }),
       }),
     )
+  },
+})
+
+/**
+ * Opens the card payment for a contribution. The member is set to Paid only
+ * once the payment succeeds.
+ */
+export const openContribution = action({
+  args: { contributionId: v.id('contributions') },
+  returns: openResult,
+  handler: async (ctx, { contributionId }): Promise<OpenResult> => {
+    const { payer, open, amountCents } = await ctx.runQuery(internal.payments.prepareContribution, {
+      contributionId,
+      source: 'card',
+    })
+    return await withStripe((stripe) =>
+      openCardPayment(ctx, stripe, {
+        payer,
+        amountCents,
+        description: CONTRIBUTION_DESCRIPTION,
+        open,
+        isSame: () => true,
+        save: (stripePaymentIntentId) =>
+          ctx.runMutation(internal.payments.saveOpenContribution, {
+            userId: payer.userId,
+            stripePaymentIntentId,
+            contributionId,
+          }),
+      }),
+    )
+  },
+})
+
+/**
+ * Pays a contribution from the wallet. An open card payment for it is closed
+ * at Stripe first, so the member can't pay twice. If that card payment had
+ * already succeeded, it's the one recorded, and the mutation then refuses the
+ * wallet with CONTRIBUTION_PAID.
+ */
+export const payContributionFromWallet = action({
+  args: { contributionId: v.id('contributions') },
+  returns: v.null(),
+  handler: async (ctx, { contributionId }): Promise<null> => {
+    const { open } = await ctx.runQuery(internal.payments.prepareContribution, { contributionId, source: 'wallet' })
+    for (const { stripePaymentIntentId } of open) {
+      try {
+        await closeAndRecord(ctx, stripeClient(), stripePaymentIntentId)
+      } catch (error) {
+        console.error(`Closing the card payment ${stripePaymentIntentId} failed.`, error)
+        throw new ConvexError({ code: 'CARD_PAYMENT_OPEN' })
+      }
+    }
+    await ctx.runMutation(internal.contributions.payFromWallet, { contributionId })
+    return null
   },
 })
 

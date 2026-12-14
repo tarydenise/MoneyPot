@@ -2,9 +2,18 @@ import { useMutation, useQuery } from 'convex/react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../convex/_generated/api'
-import { formatDateTime } from '../lib/format'
+import { formatDateTime, formatMoney, formatPayoutTime } from '../lib/format'
 import { BellIcon } from './Icons'
 import Popover from './Popover'
+
+// Amounts and times are saved as numbers, and shown in the user's language.
+function textParams({ amountCents, dueAt, ...params }: Record<string, string | number>) {
+  return {
+    ...params,
+    ...(typeof amountCents === 'number' && { amount: formatMoney(amountCents) }),
+    ...(typeof dueAt === 'number' && { time: formatPayoutTime(dueAt) }),
+  }
+}
 
 /** The bell, with its unread count. Closing the list marks everything read. */
 export default function NotificationBell() {
@@ -48,7 +57,7 @@ export default function NotificationBell() {
             <li key={item.id} className="flex items-start gap-2 py-3">
               <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${item.read ? '' : 'bg-gold'}`} />
               <div className="min-w-0">
-                <p className={`break-words ${item.read ? '' : 'font-semibold'}`}>{t(`notifications.${item.kind}`, item.params)}</p>
+                <p className={`break-words ${item.read ? '' : 'font-semibold'}`}>{t(`notifications.${item.kind}`, textParams(item.params))}</p>
                 <p className="text-sm text-muted">{formatDateTime(item.at)}</p>
               </div>
             </li>

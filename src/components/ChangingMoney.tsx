@@ -6,10 +6,11 @@ const SHOW_OLD_MS = 5_000
 
 /**
  * An amount that shows its own changes: the old and new values together, a
- * count from one to the other, and a brief highlight.
+ * count from one to the other, and a brief highlight. `from` is the old value of
+ * a change made just before this page opened.
  */
-export default function ChangingMoney({ cents, className = '' }: { cents: number; className?: string }) {
-  const latest = useRef(cents)
+export default function ChangingMoney({ cents, from, className = '' }: { cents: number; from?: number; className?: string }) {
+  const latest = useRef(from ?? cents)
   const [change, setChange] = useState<{ from: number; shown: number } | null>(null)
 
   useEffect(() => {

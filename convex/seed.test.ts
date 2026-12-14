@@ -464,8 +464,12 @@ describe('Reset Demo', () => {
     const { as } = await loggedIn(t, ava._id)
     await as.action(api.demoActions.resetDemo, { minutes: 30 })
 
-    expect(await jobStates()).toEqual(['canceled'])
-    expect(await t.run(async (ctx) => ctx.db.query('scheduledJob').collect())).toEqual([])
+    // The first seed's reminder job and Ben's group are gone. The one job
+    // left waits for the new round 2's reminder, 2 days before Day 7.
+    const states = await jobStates()
+    expect(states.filter((s) => s === 'pending')).toHaveLength(1)
+    const jobs = await t.run(async (ctx) => ctx.db.query('scheduledJob').collect())
+    expect(jobs.map((j) => j.runAt)).toEqual([DAY7_AT_T - 2 * 86_400_000])
   })
 
   test('is refused for Ben and for a logged-out caller', async () => {

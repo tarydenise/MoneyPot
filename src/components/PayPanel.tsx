@@ -21,21 +21,23 @@ type OpenedPayment = {
 type Props = {
   title: string
   groupName: string
+  /** A line under the group's name, such as when the payment is due. */
+  note?: string
   amountCents: number
   /** Pays from the wallet, then leaves this screen. */
   payFromWallet: () => Promise<void>
   openCardPayment: () => Promise<OpenedPayment>
   /** Called once the card payment is recorded in the group. */
   onRecorded: (groupId: Id<'groups'>) => void
-  /** Why the money went to the wallet instead. */
-  toWalletReason: string
+  /** Why a security deposit went to the wallet instead. Contributions never do. */
+  toWalletReason?: string
 }
 
 const SLOW_MS = 15_000
 
 /** Pay by wallet or card. */
 export default function PayPanel(props: Props) {
-  const { title, groupName, amountCents, payFromWallet, openCardPayment } = props
+  const { title, groupName, note, amountCents, payFromWallet, openCardPayment } = props
   const { t } = useTranslation()
   const me = useQuery(api.users.me)
   const [choice, setChoice] = useState<'wallet' | 'card' | null>(null)
@@ -88,6 +90,7 @@ export default function PayPanel(props: Props) {
         <h1 className="text-2xl font-bold">{title}</h1>
         <p className="mt-2 font-display text-4xl font-bold">{formatMoney(amountCents)}</p>
         <p className="mt-2 break-words text-muted">{groupName}</p>
+        {note !== undefined && <p className="text-muted">{note}</p>}
       </div>
 
       <Choice
@@ -219,7 +222,8 @@ function Recording({ cardPaymentId, amountCents, onRecorded, toWalletReason }: R
   const { t } = useTranslation()
   const payment = useQuery(api.payments.status, { cardPaymentId })
   const [slow, setSlow] = useState(false)
-  const recordedIn = payment?.outcome === 'created' || payment?.outcome === 'joined' ? payment.groupId : undefined
+  const toWallet = payment?.outcome === 'toWallet'
+  const recordedIn = payment?.outcome !== undefined && !toWallet ? payment.groupId : undefined
 
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), SLOW_MS)
@@ -230,10 +234,9 @@ function Recording({ cardPaymentId, amountCents, onRecorded, toWalletReason }: R
     // Only when the payment is recorded, not when the parent re-renders.
   }, [recordedIn])
 
-  const toWallet = payment?.outcome === 'toWallet'
   const closed = payment === null || payment?.status === 'cancelled'
   let text = t(slow ? 'pay.slow' : 'pay.recording')
-  if (toWallet) text = toWalletReason
+  if (toWallet && toWalletReason !== undefined) text = toWalletReason
   if (closed) text = t('pay.closed')
   return (
     <Card className="mx-auto w-full max-w-lg">

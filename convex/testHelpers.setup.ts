@@ -120,6 +120,26 @@ export async function openJoin(t: T, user: TestUser, group: { groupId: Id<'group
   return { cardPaymentId, paymentIntentId: await paymentIntentOf(t, cardPaymentId) }
 }
 
+/** An Active group: the organizer and the others paid from their wallets. */
+export async function startGroupOf(organizer: TestUser, others: TestUser[], changes: Partial<GroupDetails> = {}) {
+  const group = await createByWallet(organizer, { memberCount: others.length + 1, ...changes })
+  for (const user of others) await joinByWallet(user, group)
+  return group.groupId
+}
+
+/** The user's contribution for the group's current round. */
+export async function contributionOf(user: TestUser, groupId: Id<'groups'>) {
+  const { groups } = await user.as.query(api.groups.listMine)
+  return groups.find((g) => g.id === groupId)!.myContribution!
+}
+
+/** Opens the card payment for the user's contribution, without paying yet. */
+export async function openContribution(t: T, user: TestUser, groupId: Id<'groups'>) {
+  const { id: contributionId } = await contributionOf(user, groupId)
+  const { cardPaymentId } = await user.as.action(api.paymentsActions.openContribution, { contributionId })
+  return { contributionId, cardPaymentId, paymentIntentId: await paymentIntentOf(t, cardPaymentId) }
+}
+
 /** Runs the jobs scheduled to start right away. */
 export async function finishJobs(t: T) {
   await new Promise((resolve) => setTimeout(resolve, 10))
