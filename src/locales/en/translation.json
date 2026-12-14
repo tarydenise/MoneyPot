@@ -51,7 +51,8 @@
     "accountFrozen": "Your account is Frozen. Repay your debts first.",
     "debtNotFound": "This debt doesn't exist, or it isn't yours.",
     "debtRepaid": "This debt is already repaid.",
-    "debtChanged": "The amount you owe just changed. Please try again."
+    "debtChanged": "The amount you owe just changed. Please try again.",
+    "timeInvalid": "Choose a time after the current MoneyPot time."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
@@ -94,7 +95,13 @@
     "confirm": "Reset",
     "cancel": "Cancel",
     "resetting": "Resetting…",
-    "resetDone": "Demo reset. T is {{time}}."
+    "resetDone": "Demo reset. T is {{time}}.",
+    "advanceTitle": "Advance Time",
+    "advanceHelp": "Moves MoneyPot's clock forward and runs everything that was due on the way, in date order.",
+    "advanceLabel": "New date and time",
+    "advanceButton": "Advance Time",
+    "advancing": "Advancing…",
+    "advanceDone": "MoneyPot time is now {{time}}."
   },
   "nav": {
     "dashboard": "Dashboard",

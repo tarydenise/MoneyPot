@@ -6,6 +6,7 @@ const CODES: Record<string, string> = {
   NOT_SIGNED_IN: 'errors.notSignedIn',
   NOT_ADMIN: 'errors.notAdmin',
   MINUTES_INVALID: 'errors.minutesInvalid',
+  TIME_INVALID: 'errors.timeInvalid',
   STRIPE_FAILED: 'errors.stripeFailed',
   GROUP_NAME_INVALID: 'errors.groupNameInvalid',
   CONTRIBUTION_INVALID: 'errors.contributionInvalid',
