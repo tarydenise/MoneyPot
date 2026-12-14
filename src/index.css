@@ -1,15 +1,54 @@
+@import "./fonts.css";
 @import "tailwindcss";
 
 /* MoneyPot colors (build spec section 6). */
 @theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Poppins", "DM Sans", ui-sans-serif, sans-serif;
   --color-teal-dark: #0e3b43;
+  --color-teal-deep: #08252b;
+  --color-teal-mid: #17606a;
   --color-gold: #f7c95e;
   --color-aqua: #e2f4f1;
+  --color-selected: #cdeae5;
   --color-outline: #9cc3bd;
   --color-teal-tag: #5e9a93;
+  --color-muted: #4b666b;
+  --color-chip: #edf0f9;
+  --color-chip-text: #46527a;
+  --color-avatar: #c9d6e8;
+  --color-paid: #1b7f4b;
+  --color-paid-soft: #effaf4;
+  --color-used: #e8590c;
+  --color-used-soft: #fff4ec;
   --color-error: #c92a2a;
+  --color-error-soft: #fff5f5;
 }
 
 body {
-  @apply bg-aqua text-teal-dark;
+  @apply bg-aqua font-sans text-teal-dark;
+}
+
+h1,
+h2,
+h3 {
+  @apply font-display;
+}
+
+/* The dark teal panels behind the top bar, wallet and group headers. */
+@utility panel-teal {
+  background-image: linear-gradient(115deg, var(--color-teal-deep), var(--color-teal-dark) 45%, var(--color-teal-mid));
+}
+
+/* A changed value's brief highlight. */
+@keyframes value-changed {
+  from {
+    background-color: rgb(247 201 94 / 0.75);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@utility animate-changed {
+  animation: value-changed 2.5s ease-out;
 }

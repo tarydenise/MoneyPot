@@ -3,11 +3,14 @@ import { ConvexReactClient } from 'convex/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import AppLayout from './components/AppLayout'
 import RedirectIfLoggedIn from './components/RedirectIfLoggedIn'
 import RequireAuth from './components/RequireAuth'
 import './i18n'
 import './index.css'
+import CreateGroup from './pages/CreateGroup'
 import Dashboard from './pages/Dashboard'
+import Group from './pages/Group'
 import Home from './pages/Home'
 import LogIn from './pages/LogIn'
 import SignUp from './pages/SignUp'
@@ -22,7 +25,11 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/" element={<RedirectIfLoggedIn><Home /></RedirectIfLoggedIn>} />
           <Route path="/signup" element={<RedirectIfLoggedIn><SignUp /></RedirectIfLoggedIn>} />
           <Route path="/login" element={<RedirectIfLoggedIn><LogIn /></RedirectIfLoggedIn>} />
-          <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
+          <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/groups/new" element={<CreateGroup />} />
+            <Route path="/groups/:groupId" element={<Group />} />
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

@@ -1,0 +1,193 @@
+import { getAuthUserId } from '@convex-dev/auth/server'
+import { v } from 'convex/values'
+import type { Doc } from './_generated/dataModel'
+import { internalMutation, internalQuery, query, type MutationCtx } from './_generated/server'
+import { getNow } from './lib/clock'
+import { requireUser } from './lib/currentUser'
+import { checkCanCreate, createGroup, isAtGroupLimit } from './lib/groups'
+import { moveMoney } from './lib/money'
+import { cardPaymentStatus, groupDetails } from './schema'
+
+// The database side of card payments. The Stripe calls are in paymentsActions.ts.
+
+const payer = {
+  userId: v.id('users'),
+  email: v.string(),
+  name: v.string(),
+  stripeCustomerId: v.optional(v.string()),
+}
+const payerOf = (user: Doc<'users'>) => ({
+  userId: user._id,
+  email: user.email ?? '',
+  name: user.name ?? '',
+  stripeCustomerId: user.stripeCustomerId,
+})
+
+const openPayment = v.object({
+  id: v.id('cardPayments'),
+  stripePaymentIntentId: v.string(),
+  groupDraft: v.optional(groupDetails),
+})
+
+/**
+ * Before a new group's card payment opens: refuses bad details or a user at
+ * the limit, so neither reaches Stripe. Returns the payer and any payment for
+ * a new group they left open earlier.
+ */
+export const prepareCreate = internalQuery({
+  args: { details: groupDetails },
+  returns: v.object({ payer: v.object(payer), open: v.array(openPayment) }),
+  handler: async (ctx, { details }) => {
+    const user = await requireUser(ctx)
+    await checkCanCreate(ctx, user._id, details)
+    const open = await ctx.db
+      .query('cardPayments')
+      .withIndex('by_user_status', (q) => q.eq('userId', user._id).eq('status', 'open'))
+      .collect()
+    return {
+      payer: payerOf(user),
+      open: open
+        .filter((p) => p.purpose === 'securityDeposit' && p.groupDraft !== undefined)
+        .map((p) => ({ id: p._id, stripePaymentIntentId: p.stripePaymentIntentId, groupDraft: p.groupDraft })),
+    }
+  },
+})
+
+export const saveCustomer = internalMutation({
+  args: { userId: v.id('users'), stripeCustomerId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { userId, stripeCustomerId }) => {
+    await ctx.db.patch('users', userId, { stripeCustomerId })
+    return null
+  },
+})
+
+/** Records a security deposit payment opened at Stripe for a new group. */
+export const saveOpenCreate = internalMutation({
+  args: { userId: v.id('users'), stripePaymentIntentId: v.string(), details: groupDetails },
+  returns: v.id('cardPayments'),
+  handler: async (ctx, { userId, stripePaymentIntentId, details }) =>
+    await ctx.db.insert('cardPayments', {
+      userId,
+      stripePaymentIntentId,
+      purpose: 'securityDeposit',
+      amountCents: details.contributionCents,
+      status: 'open',
+      groupDraft: details,
+      createdAt: await getNow(ctx),
+    }),
+})
+
+export const markCancelled = internalMutation({
+  args: { stripePaymentIntentId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { stripePaymentIntentId }) => {
+    const payment = await findPayment(ctx, stripePaymentIntentId)
+    if (payment?.status === 'open') await ctx.db.patch('cardPayments', payment._id, { status: 'cancelled' })
+    return null
+  },
+})
+
+async function findPayment(ctx: MutationCtx, stripePaymentIntentId: string) {
+  return await ctx.db
+    .query('cardPayments')
+    .withIndex('by_paymentIntent', (q) => q.eq('stripePaymentIntentId', stripePaymentIntentId))
+    .unique()
+}
+
+/**
+ * Records a payment that succeeded at Stripe, exactly once: a repeated event
+ * ID, or a payment already recorded, changes nothing. A payment MoneyPot
+ * doesn't know (the seed charge, or one from before a reset) is ignored.
+ */
+export const recordSucceeded = internalMutation({
+  args: {
+    stripePaymentIntentId: v.string(),
+    eventId: v.optional(v.string()),
+    savedCard: v.optional(
+      v.object({ stripePaymentMethodId: v.string(), brand: v.string(), last4: v.string() }),
+    ),
+  },
+  returns: v.null(),
+  handler: async (ctx, { stripePaymentIntentId, eventId, savedCard }) => {
+    if (eventId !== undefined) {
+      const seen = await ctx.db
+        .query('stripeEvents')
+        .withIndex('by_eventId', (q) => q.eq('eventId', eventId))
+        .first()
+      if (seen !== null) return null
+      await ctx.db.insert('stripeEvents', { eventId })
+    }
+    const payment = await findPayment(ctx, stripePaymentIntentId)
+    if (payment === null || payment.status === 'succeeded') return null
+    await ctx.db.patch('cardPayments', payment._id, { status: 'succeeded' })
+    if (savedCard !== undefined) await saveCard(ctx, payment.userId, savedCard)
+    if (payment.purpose === 'securityDeposit') await settleSecurityDeposit(ctx, payment)
+    return null
+  },
+})
+
+async function saveCard(
+  ctx: MutationCtx,
+  userId: Doc<'users'>['_id'],
+  card: { stripePaymentMethodId: string; brand: string; last4: string },
+) {
+  const cards = await ctx.db
+    .query('savedCards')
+    .withIndex('by_user', (q) => q.eq('userId', userId))
+    .collect()
+  if (cards.some((c) => c.stripePaymentMethodId === card.stripePaymentMethodId)) return
+  await ctx.db.insert('savedCards', { userId, ...card })
+}
+
+// The card was charged, so the money always lands somewhere: in the group, or
+// in the user's wallet when they can't create or join it any more.
+async function settleSecurityDeposit(ctx: MutationCtx, payment: Doc<'cardPayments'>) {
+  const at = await getNow(ctx)
+  const { _id: cardPaymentId, userId, amountCents, groupDraft } = payment
+
+  if (groupDraft !== undefined && !(await isAtGroupLimit(ctx, userId))) {
+    const groupId = await createGroup(ctx, userId, groupDraft, { source: 'card', cardPaymentId }, at)
+    await ctx.db.patch('cardPayments', cardPaymentId, { groupId, outcome: 'created' })
+    return
+  }
+
+  // Two entries in the user's own transaction history. No groupId: they never
+  // became a member, so the group ledger doesn't show them.
+  await moveMoney(ctx, {
+    kind: 'securityDeposit',
+    amountCents,
+    at,
+    from: { kind: 'card', userId },
+    to: { kind: 'securityDeposit', userId },
+    cardPaymentId,
+  })
+  await moveMoney(ctx, {
+    kind: 'refund',
+    amountCents,
+    at,
+    from: { kind: 'securityDeposit', userId },
+    to: { kind: 'wallet', userId },
+    cardPaymentId,
+  })
+  await ctx.db.patch('cardPayments', cardPaymentId, { outcome: 'toWallet' })
+}
+
+/** The caller's own card payment, watched by the pay screen until it's recorded. */
+export const status = query({
+  args: { cardPaymentId: v.id('cardPayments') },
+  returns: v.union(
+    v.null(),
+    v.object({
+      status: cardPaymentStatus,
+      outcome: v.optional(v.union(v.literal('created'), v.literal('joined'), v.literal('toWallet'))),
+      groupId: v.optional(v.id('groups')),
+    }),
+  ),
+  handler: async (ctx, { cardPaymentId }) => {
+    const userId = await getAuthUserId(ctx)
+    const payment = await ctx.db.get('cardPayments', cardPaymentId)
+    if (userId === null || payment === null || payment.userId !== userId) return null
+    return { status: payment.status, outcome: payment.outcome, groupId: payment.groupId }
+  },
+})

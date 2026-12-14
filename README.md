@@ -15,6 +15,25 @@ npx convex run demoActions:seedFirstRun '{\"minutes\":30}' --prod   # production
 
 Each deployment needs `STRIPE_SECRET_KEY` and the Convex Auth variables (`JWT_PRIVATE_KEY`, `JWKS`, `SITE_URL`) first. After the first seed, use Reset Demo in Ava's Demo menu. A first seed that stopped partway can be run again. Once one has finished, it refuses to run.
 
+## Card payments setup
+
+Card payments need three Stripe values, all from the same sandbox:
+
+| Name | Where it goes |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | Each Convex deployment's environment variables |
+| `STRIPE_WEBHOOK_SECRET` | Each Convex deployment's environment variables. Dev and production have different ones. |
+| `VITE_STRIPE_PUBLISHABLE_KEY` | `.env.local` and Vercel. It's meant for the browser, so it isn't a secret. |
+
+- **Production:** in Stripe, add a webhook endpoint at `https://<production deployment>.convex.site/stripe/webhook` for the event `payment_intent.succeeded`. Its signing secret is production's `STRIPE_WEBHOOK_SECRET`.
+- **Dev:** run the command below and keep it running while paying by card. It prints dev's `STRIPE_WEBHOOK_SECRET`.
+
+```powershell
+stripe listen --events payment_intent.succeeded --forward-to https://<dev deployment>.convex.site/stripe/webhook
+```
+
+If dev and production share a sandbox, each also receives the other's events. MoneyPot ignores a payment it doesn't know.
+
 ## Change log
 
 - **2026-12-10: Convex Auth pinned to 0.0.100.** Convex Auth 2.x needs an email service for email and password, hashes with Argon2id instead of Scrypt, and needs passwords of 10 or more characters. Version 0.0.100 matches the requirements: no email service, sign-up logs the user in, Scrypt, and the demo password works.
@@ -24,3 +43,6 @@ Each deployment needs `STRIPE_SECRET_KEY` and the Convex Auth variables (`JWT_PR
 - **2026-12-10: $250 test charge on every seed run.** Each seed, including each Reset Demo, makes a $250 charge with the 0077 card, so the Stripe balance covers the freshly seeded wallets. The charge has no customer and isn't a money entry. Its Stripe ID is saved with the demo clock.
 - **2026-12-10: Saved cards on reset.** Ava's and Ben's Stripe customers are reused. Every reset ends with exactly one saved card each, the 0077 card. Any other card is detached (for example a 0341 card added for testing), and a new 0077 card is made if the old one is gone. This replaces "Reset Demo creates their Stripe customers and saved cards each run."
 - **2026-12-14: User name rule.** A user name is 1–50 characters, and blank or spaces-only names are rejected, the same as group names. The specs had no rule for user names.
+- **2026-12-14: Cards only.** The Payment Element can show Link, Apple Pay and Google Pay even when a payment allows only cards, so all three are turned off.
+- **2026-12-14: Late card security deposits.** The build spec sent a card security deposit to the user's wallet when the group had started or been cancelled. The same rule now covers every case where the card succeeds but the user can't create or join: they're already in 5 groups, they're already a member, or they're Frozen.
+- **2026-12-14: How a late security deposit is recorded.** Two money entries in the user's own transaction history: "Security deposit" from the card, then "Refund" to the wallet. The group ledger doesn't show them, because the user never became a member.

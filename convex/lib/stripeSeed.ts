@@ -1,6 +1,7 @@
 'use node'
 
-import Stripe from 'stripe'
+import type Stripe from 'stripe'
+import { ensureCustomer, stripeClient, type StripePerson } from './stripe'
 
 // The Stripe side of the seed. Kept apart from the Convex functions so tests
 // can replace it without calling Stripe.
@@ -10,39 +11,12 @@ import Stripe from 'stripe'
 const CARD_0077 = 'pm_card_bypassPending'
 export const SEED_CHARGE_CENTS = 25_000
 
-export type SeedPerson = {
-  userId: string
-  email: string
-  name: string
-  stripeCustomerId?: string
-}
-
 export type SeedCard = { stripePaymentMethodId: string; brand: string; last4: string }
 
 export type SeedStripeResult = {
   ava: { stripeCustomerId: string; card: SeedCard }
   ben: { stripeCustomerId: string; card: SeedCard }
   seedChargeId: string
-}
-
-function stripeClient(): Stripe {
-  const key = process.env.STRIPE_SECRET_KEY
-  if (!key) throw new Error('STRIPE_SECRET_KEY is not set on this Convex deployment')
-  return new Stripe(key)
-}
-
-// Reuses the customer when it still exists at Stripe, otherwise makes one.
-async function ensureCustomer(stripe: Stripe, person: SeedPerson): Promise<string> {
-  if (person.stripeCustomerId) {
-    const existing = await stripe.customers.retrieve(person.stripeCustomerId)
-    if (!existing.deleted) return existing.id
-  }
-  const created = await stripe.customers.create({
-    email: person.email,
-    name: person.name,
-    metadata: { userId: person.userId },
-  })
-  return created.id
 }
 
 // Every card saved on the customer at Stripe, across all pages.
@@ -92,8 +66,8 @@ async function ensureOnly0077Card(stripe: Stripe, customerId: string): Promise<S
 
 /** Customers and saved cards for Ava and Ben, then the $250 test charge. */
 export async function prepareSeedStripe(people: {
-  ava: SeedPerson
-  ben: SeedPerson
+  ava: StripePerson
+  ben: StripePerson
 }): Promise<SeedStripeResult> {
   const stripe = stripeClient()
   const result: Partial<SeedStripeResult> = {}

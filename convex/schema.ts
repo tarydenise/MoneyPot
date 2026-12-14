@@ -6,6 +6,13 @@ import { v } from 'convex/values'
 // in milliseconds from lib/clock.ts, never _creationTime or the device clock.
 
 export const frequency = v.union(v.literal('weekly'), v.literal('biweekly'), v.literal('monthly'))
+// What the organizer enters on Create group. The rules are in lib/groupRules.ts.
+export const groupDetails = v.object({
+  name: v.string(),
+  contributionCents: v.number(),
+  frequency,
+  memberCount: v.number(),
+})
 export const groupStatus = v.union(
   v.literal('joining'),
   v.literal('active'),
@@ -30,6 +37,12 @@ export const depositState = v.union(
   v.literal('used'),
   v.literal('refunded'),
   v.literal('returned'),
+)
+export const cardPaymentStatus = v.union(
+  v.literal('open'),
+  v.literal('succeeded'),
+  v.literal('cancelled'),
+  v.literal('failed'),
 )
 export const seedKey = v.union(v.literal('ava'), v.literal('ben'), v.literal('casey'))
 
@@ -104,7 +117,7 @@ export default defineSchema({
     balanceCents: v.number(),
   })
     .index('by_inviteCode', ['inviteCode'])
-    .index('by_status', ['status']),
+    .index('by_status_cancelsAt', ['status', 'cancelsAt']),
 
   memberships: defineTable({
     groupId: v.id('groups'),
@@ -176,15 +189,22 @@ export default defineSchema({
     stripePaymentIntentId: v.string(),
     purpose: v.union(v.literal('securityDeposit'), v.literal('contribution'), v.literal('debtRepayment')),
     amountCents: v.number(),
-    status: v.union(v.literal('open'), v.literal('succeeded'), v.literal('cancelled'), v.literal('failed')),
+    status: cardPaymentStatus,
     autopay: v.optional(v.boolean()),
+    // The group being joined. For a new group, it's set once the group exists.
     groupId: v.optional(v.id('groups')),
+    // A new group's details, kept until its security deposit is paid.
+    groupDraft: v.optional(groupDetails),
     contributionId: v.optional(v.id('contributions')),
     debtId: v.optional(v.id('debts')),
     createdAt: v.number(),
+    // What a successful security deposit did. toWallet: the user couldn't
+    // create or join any more, so the money went to their wallet.
+    outcome: v.optional(v.union(v.literal('created'), v.literal('joined'), v.literal('toWallet'))),
   })
     .index('by_paymentIntent', ['stripePaymentIntentId'])
-    .index('by_user', ['userId'])
+    .index('by_user_status', ['userId', 'status'])
+    .index('by_group_status', ['groupId', 'status'])
     .index('by_status', ['status']),
 
   // A withdrawal sent to the shared connected account. The withdrawal's

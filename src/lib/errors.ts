@@ -7,6 +7,12 @@ const CODES: Record<string, string> = {
   NOT_ADMIN: 'errors.notAdmin',
   MINUTES_INVALID: 'errors.minutesInvalid',
   STRIPE_FAILED: 'errors.stripeFailed',
+  GROUP_NAME_INVALID: 'errors.groupNameInvalid',
+  CONTRIBUTION_INVALID: 'errors.contributionInvalid',
+  MEMBER_COUNT_INVALID: 'errors.memberCountInvalid',
+  GROUP_LIMIT: 'errors.groupLimit',
+  WALLET_TOO_LOW: 'errors.walletTooLow',
+  PAYMENT_FAILED: 'errors.paymentFailed',
 }
 
 /** The translation key for an error from a Convex call. */

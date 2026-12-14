@@ -1,0 +1,216 @@
+import { useQuery } from 'convex/react'
+import type { FunctionReturnType } from 'convex/server'
+import { useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useLocation, useParams } from 'react-router'
+import { api } from '../../convex/_generated/api'
+import Avatar from '../components/Avatar'
+import BackLink from '../components/BackLink'
+import Button from '../components/Button'
+import Card from '../components/Card'
+import ChangingMoney from '../components/ChangingMoney'
+import { PotOutline } from '../components/Icons'
+import { OrganizerTag, StatusChip } from '../components/Tags'
+import { formatDay, formatDollars, formatMoney, formatPayoutTime } from '../lib/format'
+
+type GroupPage = NonNullable<FunctionReturnType<typeof api.groups.page>>
+
+export default function Group() {
+  const { t } = useTranslation()
+  const { groupId = '' } = useParams()
+  const location = useLocation()
+  const group = useQuery(api.groups.page, { groupId })
+  const notice = (location.state as { notice?: string } | null)?.notice
+
+  if (group === undefined) return <p>{t('app.loading')}</p>
+  return (
+    <div className="flex flex-col gap-4">
+      <BackLink label={t('nav.dashboard')} to="/dashboard" />
+      {group === null ? (
+        <p>{t('group.notFound')}</p>
+      ) : (
+        <>
+          {notice !== undefined && (
+            <p role="status" className="rounded-2xl border-2 border-outline bg-white px-5 py-3 font-semibold">
+              {t(notice)}
+            </p>
+          )}
+          <Header group={group} />
+          <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.35fr_1fr]">
+            <div className="flex min-w-0 flex-col gap-5">
+              {group.myDeposit !== null && <DepositIndicator deposit={group.myDeposit} />}
+              <Members group={group} />
+            </div>
+            <Records group={group} />
+            <div className="flex min-w-0 flex-col gap-5">
+              {group.inviteCode !== null && <InviteCode code={group.inviteCode} cancelsAt={group.cancelsAt} />}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Header({ group }: { group: GroupPage }) {
+  const { t } = useTranslation()
+  return (
+    <header className="panel-teal relative overflow-hidden rounded-3xl p-6 text-white sm:p-8">
+      <PotOutline className="absolute -top-8 -right-10 h-64 text-white/10" />
+      <div className="relative">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="min-w-0 text-3xl font-bold break-words sm:text-4xl">{group.name}</h1>
+          <StatusChip status={group.status} onDark />
+        </div>
+        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-5">
+          <Fact label={t('group.fullPot')} wide>
+            <ChangingMoney cents={group.fullPotCents} className="text-gold" />
+          </Fact>
+          <Fact label={t('group.contribution')}>{formatDollars(group.contributionCents)}</Fact>
+          <Fact label={t('group.frequency')}>{t(`frequency.${group.frequency}`)}</Fact>
+          <Fact label={t('group.members')}>
+            {t('group.joinedOf', { joined: group.members.length, total: group.memberCount })}
+          </Fact>
+          <Fact label={t('group.deposit')}>{formatDollars(group.contributionCents)}</Fact>
+        </dl>
+        {group.nextPayout !== null && (
+          <p className="mt-5 font-semibold">
+            {t('group.round', { round: group.nextPayout.round, total: group.memberCount })} ·{' '}
+            {t('group.nextPayout', { time: formatPayoutTime(group.nextPayout.dueAt) })}
+          </p>
+        )}
+      </div>
+    </header>
+  )
+}
+
+function Fact({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className={`min-w-0 ${wide ? 'col-span-2 md:col-span-1' : ''}`}>
+      <dt className="text-xs font-semibold tracking-wider text-outline uppercase">{label}</dt>
+      <dd className="mt-1 font-display text-2xl font-bold">{children}</dd>
+    </div>
+  )
+}
+
+// Green while held, orange once used, gray once the money is back.
+const GRAY = { box: 'border-gray-300 bg-gray-50', dot: 'bg-gray-400', text: 'text-gray-600' }
+const DEPOSIT_STYLES = {
+  unused: { box: 'border-paid/50 bg-paid-soft', dot: 'bg-paid', text: 'text-paid' },
+  used: { box: 'border-used/50 bg-used-soft', dot: 'bg-used', text: 'text-used' },
+  refunded: GRAY,
+  returned: GRAY,
+}
+
+/** The member's own security deposit. No one else sees it. */
+function DepositIndicator({ deposit }: { deposit: NonNullable<GroupPage['myDeposit']> }) {
+  const { t } = useTranslation()
+  const style = DEPOSIT_STYLES[deposit.state]
+  return (
+    <section className={`flex items-center gap-3 rounded-3xl border-2 p-5 ${style.box}`}>
+      <span aria-hidden="true" className={`size-3.5 shrink-0 rounded-full ${style.dot}`} />
+      <div className="min-w-0 flex-1">
+        <h2 className="font-sans font-semibold">{t('group.deposit')}</h2>
+        <p className="text-sm text-muted">{t('group.depositNote', { amount: formatMoney(deposit.amountCents) })}</p>
+      </div>
+      <span className={`text-lg font-semibold ${style.text}`}>{t(`group.depositState.${deposit.state}`)}</span>
+    </section>
+  )
+}
+
+function Members({ group }: { group: GroupPage }) {
+  const { t } = useTranslation()
+  return (
+    <Card>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-xl font-bold">{t('group.members')}</h2>
+        <span className="text-muted">{t('group.joinedOf', { joined: group.members.length, total: group.memberCount })}</span>
+      </div>
+      <ul className="mt-2 divide-y divide-aqua">
+        {group.members.map((member) => (
+          <li key={member.id} className="flex items-center gap-3 py-3">
+            <Avatar name={member.name} className="size-11" />
+            <span className="min-w-0 font-semibold break-words">{member.name}</span>
+            {member.isOrganizer && <OrganizerTag />}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+/** The group ledger, with the Group history tab next to it. */
+function Records({ group }: { group: GroupPage }) {
+  const { t } = useTranslation()
+  const [tab, setTab] = useState<'ledger' | 'history'>('ledger')
+  return (
+    <Card>
+      <div role="tablist" className="inline-flex max-w-full rounded-full bg-aqua p-1">
+        {(['ledger', 'history'] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            id={`tab-${name}`}
+            aria-selected={tab === name}
+            aria-controls="group-records"
+            onClick={() => setTab(name)}
+            className={`rounded-full px-3 py-2 font-semibold sm:px-4 ${tab === name ? 'bg-white shadow' : 'text-muted'}`}
+          >
+            {t(`group.${name}`)}
+          </button>
+        ))}
+      </div>
+      <div id="group-records" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        <ul className="mt-3 divide-y divide-aqua">
+          {tab === 'ledger'
+            ? group.ledger.map((entry) => (
+                <li key={entry.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold">{t(`money.${entry.kind}`)}</p>
+                    <p className="text-sm break-words text-muted">
+                      {entry.name} · {formatDay(entry.at)}
+                    </p>
+                  </div>
+                  <span className={`font-semibold whitespace-nowrap ${entry.paidOut ? '' : 'text-paid'}`}>
+                    {entry.paidOut ? '−' : '+'}
+                    {formatMoney(entry.amountCents)}
+                  </span>
+                </li>
+              ))
+            : group.history.map((event) => (
+                <li key={event.id} className="flex items-baseline justify-between gap-3 py-3">
+                  <p className="min-w-0 font-semibold break-words">{t(`history.${event.kind}`, { name: event.name })}</p>
+                  <span className="text-sm whitespace-nowrap text-muted">{formatDay(event.at)}</span>
+                </li>
+              ))}
+        </ul>
+      </div>
+    </Card>
+  )
+}
+
+function InviteCode({ code, cancelsAt }: { code: string; cancelsAt: number }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+
+  async function copy() {
+    await navigator.clipboard.writeText(code)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2_000)
+  }
+
+  return (
+    <Card>
+      <h2 className="text-xl font-bold">{t('group.inviteCode')}</h2>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-teal-tag bg-aqua/40 px-4 py-3">
+        <span className="font-mono text-2xl font-bold tracking-widest">{code}</span>
+        <Button variant="small" onClick={() => void copy()}>
+          <span aria-live="polite">{t(copied ? 'group.copied' : 'group.copy')}</span>
+        </Button>
+      </div>
+      <p className="mt-2 text-muted">{t('group.share')}</p>
+      <p className="mt-4 border-t border-aqua pt-4 font-semibold">{t('group.cancels', { date: formatDay(cancelsAt) })}</p>
+    </Card>
+  )
+}

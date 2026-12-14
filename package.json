@@ -12,6 +12,8 @@
   "dependencies": {
     "@auth/core": "0.41.3",
     "@convex-dev/auth": "0.0.100",
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.5.0",
     "@tailwindcss/vite": "^4.3.5",
     "convex": "^1.51.2",
     "i18next": "^27.2.11",

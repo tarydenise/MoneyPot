@@ -20,8 +20,7 @@
     "logInTitle": "Log in",
     "logInButton": "Log in",
     "loggingIn": "Logging in…",
-    "noAccount": "New to MoneyPot?",
-    "logOut": "Log out"
+    "noAccount": "New to MoneyPot?"
   },
   "errors": {
     "nameInvalid": "Enter your name (up to 50 characters).",
@@ -32,13 +31,22 @@
     "notAdmin": "Only the demo admin can do that.",
     "minutesInvalid": "Enter a whole number of minutes from 1 to 1,440.",
     "stripeFailed": "Stripe couldn't finish the reset, so no MoneyPot data changed. Please try again.",
-    "generic": "Something went wrong. Please try again."
+    "generic": "Something went wrong. Please try again.",
+    "groupNameInvalid": "Enter a group name of 1 to 40 characters.",
+    "contributionInvalid": "Enter whole dollars from $10 to $1,000.",
+    "memberCountInvalid": "Enter a member count this frequency allows.",
+    "groupLimit": "You're already in 5 groups. You can create or join another when one is completed or cancelled.",
+    "walletTooLow": "Your wallet balance is too low for this payment.",
+    "paymentFailed": "We couldn't open the card payment, so nothing was charged. Please try again."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
     "wallet": "Wallet",
+    "createGroup": "Create group",
+    "create": "Create",
     "myGroups": "My groups",
-    "noGroups": "You're not in any groups yet.",
+    "openGroups": "{{open}} of {{limit}} groups",
+    "noGroups": "You're not in any groups yet. Create one to get started.",
     "clock": "MoneyPot time",
     "nextT": "T (payout deadline time): {{time}}"
   },
@@ -61,5 +69,104 @@
     "cancel": "Cancel",
     "resetting": "Resetting…",
     "resetDone": "Demo reset. T is {{time}}."
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "logOut": "Log out"
+  },
+  "frequency": {
+    "weekly": "Weekly",
+    "biweekly": "Biweekly",
+    "monthly": "Monthly"
+  },
+  "createGroup": {
+    "title": "Create group",
+    "name": "Group name",
+    "contribution": "Contribution amount",
+    "contributionHint": "$10 to $1,000 each round, in whole dollars",
+    "frequency": "Frequency",
+    "memberCount": "Member count",
+    "membersHint": {
+      "weekly": "{{min}} to {{max}} members for a weekly group",
+      "biweekly": "{{min}} to {{max}} members for a biweekly group",
+      "monthly": "{{min}} to {{max}} members for a monthly group"
+    },
+    "membersError": {
+      "weekly": "A weekly group can have {{min}} to {{max}} members.",
+      "biweekly": "A biweekly group can have {{min}} to {{max}} members.",
+      "monthly": "A monthly group can have {{min}} to {{max}} members."
+    },
+    "fullPot": "Full pot",
+    "fullPotSum": "{{amount}} contribution × {{members}} members",
+    "deposit": "Security deposit",
+    "rounds": "Rounds",
+    "payoutDays": "Payout days",
+    "note": "You join as the organizer. If the group hasn't started {{days}} days after you create it, it's cancelled and every security deposit is refunded.",
+    "submit": "Pay security deposit and create"
+  },
+  "pay": {
+    "depositTitle": "Pay security deposit",
+    "wallet": "Wallet",
+    "balance": "Balance {{amount}}",
+    "balanceLow": "Balance {{amount}} · too low",
+    "card": "Card",
+    "button": "Pay {{amount}}",
+    "paying": "Paying…",
+    "opening": "Opening the card form…",
+    "recording": "Payment received. Finishing up…",
+    "slow": "This is taking longer than usual. Your payment went through, and MoneyPot will finish on its own. You can leave this page.",
+    "closed": "This payment was closed before it finished, so nothing was charged. Go back and try again.",
+    "toWalletTitle": "Your {{amount}} is in your wallet",
+    "toWalletCreate": "Your card payment went through, but you're already in 5 groups, so the group wasn't created.",
+    "toDashboard": "Go to dashboard",
+    "cardError": "Your card couldn't be charged. Please try again."
+  },
+  "group": {
+    "notFound": "This group doesn't exist, or you're not a member.",
+    "created": "Group created. Share the invite code to bring in members.",
+    "fullPot": "Full pot",
+    "contribution": "Contribution",
+    "frequency": "Frequency",
+    "members": "Members",
+    "deposit": "Security deposit",
+    "joinedOf": "{{joined}} of {{total}}",
+    "membersJoined": "{{joined}} of {{total}} members",
+    "organizer": "Organizer",
+    "waiting": "Waiting for members",
+    "cancels": "Cancels {{date}} if not started",
+    "round": "Round {{round}} of {{total}}",
+    "nextPayout": "Next payout: {{time}}",
+    "payout": "Payout: {{time}}",
+    "depositNote": "{{amount}} · only you see this",
+    "depositState": {
+      "unused": "Held",
+      "used": "Used",
+      "refunded": "Refunded",
+      "returned": "Returned"
+    },
+    "inviteCode": "Invite code",
+    "copy": "Copy",
+    "copied": "Copied",
+    "share": "Share it outside MoneyPot.",
+    "ledger": "Group ledger",
+    "history": "Group history"
+  },
+  "money": {
+    "securityDeposit": "Security deposit",
+    "contribution": "Contribution",
+    "contributionFromDeposit": "Contribution paid from security deposit",
+    "pot": "Pot",
+    "refund": "Refund",
+    "returnedDeposit": "Returned security deposit",
+    "debtRepayment": "Debt repayment",
+    "withdrawal": "Withdrawal",
+    "withdrawalReturned": "Withdrawal returned",
+    "startingBalance": "Starting balance"
+  },
+  "history": {
+    "join": "{{name}} joined",
+    "start": "Group started",
+    "cancel": "Group cancelled",
+    "announcement": "{{name}} received the pot"
   }
 }

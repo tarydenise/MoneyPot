@@ -1,0 +1,58 @@
+import type { SVGProps } from 'react'
+
+/** The logo: a pot of gold. */
+export function PotLogo({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <g fill="#f7c95e" stroke="#b9861f" strokeWidth="1">
+        <circle cx="15" cy="17" r="5" />
+        <circle cx="33" cy="17" r="5" />
+        <circle cx="20" cy="12" r="5.5" />
+        <circle cx="28" cy="12" r="5.5" />
+        <circle cx="24" cy="8" r="5" />
+        <circle cx="24" cy="17" r="6" />
+      </g>
+      <path d="M9 22h30c0 12-5 20-15 20S9 34 9 22Z" fill="#2b5560" stroke="#8fb5b3" strokeWidth="1.5" />
+      <rect x="5" y="18" width="38" height="5.5" rx="2.75" fill="#3d6b75" stroke="#8fb5b3" strokeWidth="1.5" />
+      <path d="M14 42l-1 3m21-3 1 3" stroke="#8fb5b3" strokeWidth="2" strokeLinecap="round" />
+      <path d="m42 5 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="#fff3cf" />
+    </svg>
+  )
+}
+
+/** The faint pot drawing behind dark teal panels. */
+export function PotOutline({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 200 180" className={className} fill="none" stroke="currentColor" strokeWidth="7" aria-hidden="true">
+      <circle cx="55" cy="52" r="24" />
+      <circle cx="82" cy="30" r="24" />
+      <circle cx="118" cy="30" r="24" />
+      <circle cx="145" cy="52" r="24" />
+      <circle cx="100" cy="48" r="24" />
+      <rect x="10" y="68" width="180" height="24" rx="12" />
+      <path d="M26 92c0 48 24 84 74 84s74-36 74-84" />
+    </svg>
+  )
+}
+
+function LineIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    />
+  )
+}
+
+export const AlertIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 7v6m0 4h.01" />
+  </LineIcon>
+)

@@ -1,10 +1,12 @@
 import type { ButtonHTMLAttributes } from 'react'
 
 // Build spec section 6: the main action is gold with a dark teal outline;
-// other actions have no fill and a light teal outline.
+// other actions have no fill and a light teal outline; small actions inside a
+// card are dark with white text.
 const VARIANTS = {
   main: 'border-2 border-teal-dark bg-gold text-teal-dark hover:brightness-95',
   other: 'border-2 border-outline bg-transparent text-teal-dark hover:bg-white/60',
+  small: 'border-2 border-teal-dark bg-teal-dark text-white hover:brightness-125',
 }
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof VARIANTS }
