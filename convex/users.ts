@@ -4,6 +4,7 @@ import { mutation, query } from './_generated/server'
 import { getClockSettings } from './lib/clock'
 import { requireUser } from './lib/currentUser'
 import { isFrozen } from './lib/debts'
+import { language } from './schema'
 
 /** The logged-in user's name, wallet, whether they're Frozen, and the demo clock. No one else sees these. */
 export const me = query({
@@ -16,6 +17,7 @@ export const me = query({
       walletCents: v.number(),
       isFrozen: v.boolean(),
       tourPending: v.boolean(),
+      language: v.optional(language),
       clock: v.object({
         offsetMs: v.number(),
         deadlineMinuteOfDay: v.number(),
@@ -39,6 +41,7 @@ export const me = query({
       walletCents: wallet?.balanceCents ?? 0,
       isFrozen: await isFrozen(ctx, userId),
       tourPending: user.tourPending === true,
+      language: user.language,
       clock: {
         offsetMs: clock.offsetMs,
         deadlineMinuteOfDay: clock.deadlineMinuteOfDay,
@@ -61,5 +64,16 @@ export const claimTour = mutation({
     if (user.tourPending !== true) return false
     await ctx.db.patch('users', user._id, { tourPending: undefined })
     return true
+  },
+})
+
+/** SR4 (Language Options): saves the language picked from the globe to the user. */
+export const setLanguage = mutation({
+  args: { language },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx)
+    await ctx.db.patch('users', user._id, { language: args.language })
+    return null
   },
 })

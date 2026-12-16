@@ -126,3 +126,10 @@ export const CompassIcon = ({ className }: { className?: string }) => (
     <path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3Z" />
   </LineIcon>
 )
+
+export const GlobeIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M2 12h20M12 2c2.8 2.8 4 6.2 4 10s-1.2 7.2-4 10c-2.8-2.8-4-6.2-4-10s1.2-7.2 4-10Z" />
+  </LineIcon>
+)

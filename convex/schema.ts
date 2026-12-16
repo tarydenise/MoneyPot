@@ -62,6 +62,9 @@ export const cardPaymentOutcome = v.union(
   v.literal('repaid'),
 )
 export const withdrawalStatus = v.union(v.literal('pending'), v.literal('complete'), v.literal('refused'))
+// SR4 (Language Options): the languages the app offers. English is the fallback.
+export const LANGUAGES = ['en', 'to'] as const
+export const language = v.union(v.literal('en'), v.literal('to'))
 export const seedKey = v.union(v.literal('ava'), v.literal('ben'), v.literal('casey'))
 
 // Money entry labels (build spec section 6), plus the seed-only Starting balance.
@@ -104,7 +107,7 @@ export default defineSchema({
     isAnonymous: v.optional(v.boolean()),
     // MoneyPot fields
     pictureId: v.optional(v.id('_storage')),
-    language: v.optional(v.string()),
+    language: v.optional(language),
     stripeCustomerId: v.optional(v.string()),
     // SR3: set at sign-up, cleared when the Onboarding Tour opens.
     tourPending: v.optional(v.boolean()),

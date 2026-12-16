@@ -124,7 +124,9 @@
     "account": "Your account",
     "history": "Transaction history",
     "help": "Help",
-    "takeTour": "Take the Tour"
+    "takeTour": "Take the Tour",
+    "language": "Language",
+    "languageNow": "Language: {{language}}"
   },
   "frequency": {
     "weekly": "Weekly",
@@ -421,5 +423,47 @@
     "withdrawText": "Move money from your wallet to your linked test bank account.",
     "helpTitle": "Help",
     "helpText": "Replay this tour any time from here."
+  },
+  "dates": {
+    "months": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
+    ],
+    "weekdays": [
+      "Sun",
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat"
+    ],
+    "day": "{{month}} {{day}}",
+    "dateTime": "{{month}} {{day}}, {{year}}, {{time}}",
+    "payoutTime": "{{weekday}}, {{month}} {{day}}, {{time}} {{zone}}"
+  },
+  "goalCard": {
+    "helpedMe": "MoneyPot helped me save for my...",
+    "download": "Download goal card",
+    "icons": {
+      "house": "House",
+      "car": "Car",
+      "graduationCap": "Graduation cap",
+      "plane": "Plane",
+      "gift": "Gift",
+      "family": "Family",
+      "business": "Business",
+      "savings": "Savings"
+    }
   }
 }

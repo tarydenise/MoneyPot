@@ -1,6 +1,6 @@
 import { useAuthActions } from '@convex-dev/auth/react'
 import { useQuery } from 'convex/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { api } from '../../convex/_generated/api'
@@ -11,6 +11,7 @@ import Avatar from './Avatar'
 import Button from './Button'
 import HelpMenu from './HelpMenu'
 import { PotLogo } from './Icons'
+import LanguageMenu from './LanguageMenu'
 import NotificationBell from './NotificationBell'
 import Popover from './Popover'
 import Spotlight from './Spotlight'
@@ -22,11 +23,23 @@ const TABS = [
 
 /** The top bar over every logged-in screen, the app's clock, and the payout announcement. */
 export default function AppLayout() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { signOut } = useAuthActions()
   const me = useQuery(api.users.me)
   const [accountOpen, setAccountOpen] = useState(false)
   const { pathname } = useLocation()
+
+  // SR4 (Language Options): the account's language wins at login, and a
+  // choice saved in another tab or browser shows here too. This runs only when
+  // the saved language itself changes, so a pick from the globe isn't undone
+  // while it's still being saved.
+  const savedLanguage = me?.language
+  const lastSavedLanguage = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (savedLanguage === lastSavedLanguage.current) return
+    lastSavedLanguage.current = savedLanguage
+    if (savedLanguage !== undefined) void i18n.changeLanguage(savedLanguage)
+  }, [savedLanguage, i18n])
   // A tour left open on the dashboard isn't resumed after going elsewhere.
   useEffect(() => {
     if (pathname !== '/dashboard') forgetTourStep()
@@ -55,12 +68,13 @@ export default function AppLayout() {
               ))}
             </nav>
             {me && (
-              <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+              <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-3">
                 <span className="font-semibold">
                   <span className="sr-only">{t('dashboard.wallet')} </span>
                   {formatMoney(me.walletCents)}
                 </span>
                 <HelpMenu />
+                <LanguageMenu saveToAccount />
                 <NotificationBell />
                 <Popover
                   open={accountOpen}

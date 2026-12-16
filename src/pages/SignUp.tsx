@@ -11,7 +11,7 @@ const NAME_MAX = 50
 const PASSWORD_MIN = 8
 
 export default function SignUp() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { signIn } = useAuthActions()
   const navigate = useNavigate()
   const [name, setName] = useState('')
@@ -27,7 +27,8 @@ export default function SignUp() {
     setError(null)
     setBusy(true)
     try {
-      await signIn('password', { flow: 'signUp', name: name.trim(), email, password })
+      // SR4 (Language Options): the language on screen is saved to the new account.
+      await signIn('password', { flow: 'signUp', name: name.trim(), email, password, language: i18n.resolvedLanguage ?? 'en' })
       navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(errorKey(err, 'errors.signUpFailed'))

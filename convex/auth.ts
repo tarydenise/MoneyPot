@@ -4,8 +4,17 @@ import { ConvexError } from 'convex/values'
 import type { DataModel, Id } from './_generated/dataModel'
 import type { MutationCtx } from './_generated/server'
 import { onUserCreatedOrUpdated } from './lib/accounts'
+import { LANGUAGES } from './schema'
 
 export const NAME_MAX_LENGTH = 50
+
+/**
+ * SR4 (Language Options): the language on screen at sign-up, if the app
+ * offers it. Anything else is dropped, and the account has no choice yet.
+ */
+export function signUpLanguage(value: unknown): (typeof LANGUAGES)[number] | undefined {
+  return LANGUAGES.find((code) => code === value)
+}
 
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   providers: [
@@ -17,7 +26,8 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
         if (name.length === 0 || name.length > NAME_MAX_LENGTH) {
           throw new ConvexError({ code: 'NAME_INVALID' })
         }
-        return { email, name }
+        const language = signUpLanguage(params.language)
+        return { email, name, ...(language !== undefined && { language }) }
       },
     }),
   ],
