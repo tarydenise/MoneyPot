@@ -37,6 +37,7 @@ import type * as lib_money from "../lib/money.js";
 import type * as lib_notify from "../lib/notify.js";
 import type * as lib_payout from "../lib/payout.js";
 import type * as lib_payoutRequests from "../lib/payoutRequests.js";
+import type * as lib_roomRules from "../lib/roomRules.js";
 import type * as lib_rooms from "../lib/rooms.js";
 import type * as lib_rounds from "../lib/rounds.js";
 import type * as lib_schedule from "../lib/schedule.js";
@@ -93,6 +94,7 @@ declare const fullApi: ApiFromModules<{
   "lib/notify": typeof lib_notify;
   "lib/payout": typeof lib_payout;
   "lib/payoutRequests": typeof lib_payoutRequests;
+  "lib/roomRules": typeof lib_roomRules;
   "lib/rooms": typeof lib_rooms;
   "lib/rounds": typeof lib_rounds;
   "lib/schedule": typeof lib_schedule;
