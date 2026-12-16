@@ -89,9 +89,8 @@ h3 {
   height: min(calc(100cqh - 2.5rem), calc((100cqw - (var(--tiles) - 1) * 1.5rem) / var(--tiles) * 4 / 3), 40rem);
 }
 /* SR6 (Announcement Room) video: the video area is the frame for everything
-   the kit places with position: fixed (its phone toolbar, pop-ups and the
-   "Resume" sound prompt), so they stay inside it and never cover the chat,
-   message box or bursts. The sound prompt fills the video area, not the screen.
+   the kit places with position: fixed (its phone toolbar and pop-ups), so
+   they stay inside it and never cover the chat, message box or bursts.
 
    The kit's parts are marked with data-mp-* attributes (src/lib/kitTiles.ts)
    and restyled here to match the room (Figure 15): no box of its own (the
@@ -101,11 +100,6 @@ h3 {
 @utility room-video {
   contain: layout paint;
   transform: translateZ(0);
-  & .zg_autoplay_mask {
-    position: absolute !important;
-    width: 100% !important;
-    height: 100% !important;
-  }
   & [data-mp-root] {
     display: flex !important;
     flex-direction: column !important;
@@ -233,6 +227,12 @@ h3 {
   & #ZegoRoomMobileLeaveButton {
     background-color: #e8543b !important;
   }
+}
+/* SR6 (Announcement Room) video: the kit's own "Resume" sound prompt stays on
+   the page body (the kit removes it from there), hidden. The room shows its
+   own "Tap for sound" button instead, which runs the kit's resume. */
+.zg_autoplay_mask {
+  display: none !important;
 }
 /* A scroll area with no visible scrollbar; it still scrolls. */
 @utility no-scrollbar {

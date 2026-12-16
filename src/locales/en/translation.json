@@ -369,6 +369,7 @@
     "waiting": "Waiting for members to join…",
     "videoConnecting": "Connecting video…",
     "recipientTab": "👑 Recipient",
+    "tapForSound": "Tap for sound",
     "videoFailed": "Video couldn't start. The room still works without it."
   },
   "frozen": {

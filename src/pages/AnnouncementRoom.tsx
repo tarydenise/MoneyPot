@@ -13,7 +13,7 @@ import { useNow } from '../lib/clock'
 import { errorKey } from '../lib/errors'
 import { formatCountdown } from '../lib/format'
 import { initialsImage } from '../lib/initials'
-import { importKit, keepKitInside } from '../lib/kitLayers'
+import { importKit, keepKitInside, watchSoundPrompt } from '../lib/kitLayers'
 import { markKit } from '../lib/kitTiles'
 
 type Room = NonNullable<FunctionReturnType<typeof api.rooms.room>>
@@ -159,6 +159,9 @@ function Video({
   const layers = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<VideoState>('connecting')
   const [roomId, setRoomId] = useState<string | null>(null)
+  // The kit's hidden "Resume" prompt, while sound is blocked (iPhone Safari).
+  const [soundPrompt, setSoundPrompt] = useState<HTMLElement | null>(null)
+  useEffect(() => watchSoundPrompt(setSoundPrompt), [])
   const leaveRef = useRef(onLeave)
   leaveRef.current = onLeave
 
@@ -264,6 +267,19 @@ function Video({
         <div ref={container} className="absolute inset-0" />
         <div ref={layers} className="pointer-events-none absolute inset-0 z-10 [&>*]:pointer-events-auto" />
       </div>
+      {state === 'live' && soundPrompt !== null && (
+        // The tap itself unlocks sound: the kit's resume runs inside it.
+        <button
+          type="button"
+          onClick={() => {
+            soundPrompt.click()
+            setSoundPrompt(null)
+          }}
+          className="absolute top-1/2 left-1/2 z-20 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border-2 border-teal-dark bg-gold px-5 py-2 font-semibold whitespace-nowrap text-teal-dark shadow-lg hover:brightness-95"
+        >
+          <span aria-hidden="true">🔊</span> {t('room.tapForSound')}
+        </button>
+      )}
     </div>
   )
 }
