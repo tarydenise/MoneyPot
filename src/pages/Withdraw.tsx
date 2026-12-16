@@ -54,10 +54,12 @@ export default function Withdraw() {
   if (!me) return <p>{t('app.loading')}</p>
   const balance = formatMoney(me.walletCents)
   const cents = toCents(text)
-  // Shown as soon as the amount is above the balance; the rest on pressing Withdraw.
-  const overBalance = cents !== null && cents > me.walletCents
-  const inputError = overBalance ? t('withdraw.upTo', { amount: balance }) : error
+  // While sending, and on the receipt, the wallet is already lowered by this
+  // withdrawal, so the amount isn't checked against it again.
   const sending = busy || transferId !== null
+  // Shown as soon as the amount is above the balance; the rest on pressing Withdraw.
+  const overBalance = !sending && cents !== null && cents > me.walletCents
+  const inputError = overBalance ? t('withdraw.upTo', { amount: balance }) : error
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
