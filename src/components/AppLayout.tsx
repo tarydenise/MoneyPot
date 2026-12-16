@@ -8,7 +8,6 @@ import { ClockProvider } from '../lib/clock'
 import { formatMoney } from '../lib/format'
 import Avatar from './Avatar'
 import Button from './Button'
-import Changing from './Changing'
 import { PotLogo } from './Icons'
 import NotificationBell from './NotificationBell'
 import Popover from './Popover'
@@ -52,7 +51,7 @@ export default function AppLayout() {
               <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
                 <span className="font-semibold">
                   <span className="sr-only">{t('dashboard.wallet')} </span>
-                  <Changing value={formatMoney(me.walletCents)} />
+                  {formatMoney(me.walletCents)}
                 </span>
                 <NotificationBell />
                 <Popover

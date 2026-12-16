@@ -43,7 +43,7 @@ export default function Dashboard() {
                   {t('dashboard.wallet')}
                 </h2>
                 <p className="mt-2 font-display text-4xl font-bold sm:text-5xl">
-                  <Changing value={formatMoney(me.walletCents)} />
+                  {formatMoney(me.walletCents)}
                 </p>
               </div>
               <Button className="text-white hover:bg-white/10" onClick={() => void navigate('/transactions')}>

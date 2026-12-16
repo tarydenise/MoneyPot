@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
-/**
- * A value with a brief highlight when it changes. `from` is the value before a
- * change made just before this page opened, so that one is highlighted too.
- */
-export default function Changing({ value, from, className = '' }: { value: string; from?: string; className?: string }) {
-  const latest = useRef(from ?? value)
+/** A status with a brief highlight when it changes. Amounts and counts don't use this. */
+export default function Changing({ value, className = '' }: { value: string; className?: string }) {
+  const latest = useRef(value)
   const [changes, setChanges] = useState(0)
 
   useEffect(() => {

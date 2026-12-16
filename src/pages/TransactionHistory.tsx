@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../convex/_generated/api'
 import BackLink from '../components/BackLink'
 import Card from '../components/Card'
-import Changing from '../components/Changing'
 import { formatDateTime, formatMoney } from '../lib/format'
 
 type Transaction = FunctionReturnType<typeof api.transactions.listMine>[number]
@@ -22,7 +21,7 @@ export default function TransactionHistory() {
       <section className="panel-teal rounded-3xl p-6 text-white">
         <h2 className="font-sans text-sm font-semibold tracking-widest text-outline uppercase">{t('dashboard.wallet')}</h2>
         <p className="mt-1 font-display text-3xl font-bold">
-          <Changing value={formatMoney(me.walletCents)} />
+          {formatMoney(me.walletCents)}
         </p>
       </section>
       <Card>

@@ -17,7 +17,6 @@ export const toPay = query({
       groupId: v.id('groups'),
       groupName: v.string(),
       amountCents: v.number(),
-      groupBalanceCents: v.number(),
       round: v.number(),
       dueAt: v.number(),
     }),
@@ -35,7 +34,6 @@ export const toPay = query({
       groupId: group._id,
       groupName: group.name,
       amountCents: group.contributionCents,
-      groupBalanceCents: group.balanceCents,
       round: round.number,
       dueAt: round.dueAt,
     }
