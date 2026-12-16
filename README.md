@@ -37,6 +37,10 @@ stripe listen --events payment_intent.succeeded --forward-to https://<dev deploy
 
 If dev and production share a sandbox, each also receives the other's events. MoneyPot ignores a payment it doesn't know.
 
+## Video setup
+
+Announcement Room video needs `ZEGOCLOUD_APP_ID` and `ZEGOCLOUD_SERVER_SECRET` (32 characters) in each Convex deployment's environment variables. The secret stays in Convex: a Convex action builds each room token. Without them, the room works without video.
+
 ## Change log
 
 - **2026-12-10: Convex Auth pinned to 0.0.100.** Convex Auth 2.x needs an email service for email and password, hashes with Argon2id instead of Scrypt, and needs passwords of 10 or more characters. Version 0.0.100 matches the requirements: no email service, sign-up logs the user in, Scrypt, and the demo password works.
@@ -70,6 +74,9 @@ If dev and production share a sandbox, each also receives the other's events. Mo
 - **2026-12-16: Autopay labels.** The group ledger shows "Contribution · Round N · autopay" (this joins the earlier "Contribution · autopay" and round entries). The transaction history shows "Contribution · autopay" with the real source (Wallet or Card) in the Source column, matching the SRS Demo's "(autopay)".
 - **2026-12-16: Announcement Room chat and bursts.** A chat message is 1–200 characters after trimming spaces; blank messages are rejected. There are five emoji bursts, as in Figure 15: 🎉 👏 🙌 💛 🔥. Members can tap them as fast as they like; the server quietly drops any over 5 bursts a second per member, with no message. The chat shows "[name] joined" once per member per room, and "[name] is the round N recipient" at the reveal.
 - **2026-12-16: Announcement Room without video first.** SR6 is built without ZEGOCLOUD. Joined members show as picture bubbles where the video tiles would be. Video comes later only if time allows.
+- **2026-12-16: Announcement Room video.** This replaces "Announcement Room without video first." Video uses the ZEGOCLOUD Video Conference Kit. Members join at once with mic and camera off and turn them on with the kit's buttons. Camera-off members show as initials bubbles. The video tiles fill the space between the countdown and the chat. A room token comes from Convex, only for a member while the room is open, and expires when the room closes on MoneyPot's clock. If video can't start, the room works as before with picture bubbles.
+- **2026-12-16: The video kit's buttons stay in English.** The kit's own buttons (mic, camera, settings, hang up) are third-party text, like the Stripe card form, and stay in English. All of MoneyPot's own room text is translated.
+- **2026-12-16: The video kit's hang-up button.** The kit has no option to hide it, so it does the same as Leave: it ends the call for that member and goes back to the group page.
 - **2026-12-16: Goal title.** A goal title is 1–40 characters after trimming spaces, the same as a group name. A blank or spaces-only title means no goal.
 - **2026-12-16: Goal icon.** A goal always has a title and an icon. The icon picker starts on "Savings", so a member who types only a title still gets an icon.
 - **2026-12-16: Changing a goal.** A member can set, change or remove their own goal from the group page while the group is Joining or Active. Once the group is Completed or Cancelled, goals are locked. The goal card's Edit button follows the same rule.

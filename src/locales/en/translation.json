@@ -366,7 +366,9 @@
     "send": "Send",
     "burstsLabel": "Emoji bursts",
     "burst": "Send {{emoji}}",
-    "waiting": "Waiting for members to join…"
+    "waiting": "Waiting for members to join…",
+    "videoConnecting": "Connecting video…",
+    "videoFailed": "Video couldn't start. The room still works without it."
   },
   "frozen": {
     "title": "Your account is Frozen.",

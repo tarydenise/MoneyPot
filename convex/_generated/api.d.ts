@@ -46,6 +46,7 @@ import type * as lib_stripe from "../lib/stripe.js";
 import type * as lib_stripeSeed from "../lib/stripeSeed.js";
 import type * as lib_time from "../lib/time.js";
 import type * as lib_withdrawals from "../lib/withdrawals.js";
+import type * as lib_zegoToken from "../lib/zegoToken.js";
 import type * as notifications from "../notifications.js";
 import type * as payments from "../payments.js";
 import type * as paymentsActions from "../paymentsActions.js";
@@ -55,6 +56,7 @@ import type * as rooms from "../rooms.js";
 import type * as seed from "../seed.js";
 import type * as transactions from "../transactions.js";
 import type * as users from "../users.js";
+import type * as video from "../video.js";
 import type * as withdrawals from "../withdrawals.js";
 import type * as withdrawalsActions from "../withdrawalsActions.js";
 
@@ -103,6 +105,7 @@ declare const fullApi: ApiFromModules<{
   "lib/stripeSeed": typeof lib_stripeSeed;
   "lib/time": typeof lib_time;
   "lib/withdrawals": typeof lib_withdrawals;
+  "lib/zegoToken": typeof lib_zegoToken;
   notifications: typeof notifications;
   payments: typeof payments;
   paymentsActions: typeof paymentsActions;
@@ -112,6 +115,7 @@ declare const fullApi: ApiFromModules<{
   seed: typeof seed;
   transactions: typeof transactions;
   users: typeof users;
+  video: typeof video;
   withdrawals: typeof withdrawals;
   withdrawalsActions: typeof withdrawalsActions;
 }>;

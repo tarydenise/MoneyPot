@@ -1,6 +1,6 @@
-import { useConvex, useMutation, useQuery } from 'convex/react'
+import { useAction, useConvex, useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../../convex/_generated/api'
@@ -12,6 +12,7 @@ import LanguageMenu from '../components/LanguageMenu'
 import { useNow } from '../lib/clock'
 import { errorKey } from '../lib/errors'
 import { formatCountdown } from '../lib/format'
+import { initialsImage } from '../lib/initials'
 
 type Room = NonNullable<FunctionReturnType<typeof api.rooms.room>>
 type Message = NonNullable<FunctionReturnType<typeof api.rooms.messages>>[number]
@@ -22,10 +23,12 @@ const HEARTBEAT_MS = 10_000
 
 /**
  * SR6 (Announcement Room), Figure 15: full screen, with Leave, the joined
- * list and the globe, and no logo, help, bell or profile picture. Without
- * video, joined members show as picture bubbles. The spotlight over it comes
- * from LoggedInShell, like on every other screen. When the room closes, or
- * isn't open to this user, the screen goes back to the group page.
+ * list and the globe, and no logo, help, bell or profile picture. The video
+ * tiles fill the space between the countdown and the chat; if video can't
+ * start, joined members show as picture bubbles there instead. The spotlight
+ * over it comes from LoggedInShell, like on every other screen. When the room
+ * closes, or isn't open to this user, the screen goes back to the group page,
+ * which ends the call.
  */
 export default function AnnouncementRoom() {
   const { t } = useTranslation()
@@ -35,6 +38,7 @@ export default function AnnouncementRoom() {
   const messages = useQuery(api.rooms.messages, { groupId })
   const joined = useQuery(api.rooms.joined, { groupId })
   useRoomPresence(groupId as Id<'groups'>, room != null)
+  useWakeLock(room != null)
 
   const groupPage = `/groups/${groupId}`
   useEffect(() => {
@@ -72,13 +76,17 @@ export default function AnnouncementRoom() {
           <LanguageMenu saveToAccount />
         </header>
 
-        {/* Phone: the tiles in a row. Desktop: large tiles filling the main
-            area. At every width the chat is a short rolling feed along the
+        {/* The video tiles fill the space between the countdown and the
+            chat at every width. The chat is a short rolling feed along the
             bottom, with older lines fading toward the top. */}
         <div className="flex min-h-0 flex-1 flex-col gap-3 lg:gap-5">
-          <section className="flex flex-col items-center gap-3 lg:min-h-0 lg:flex-1 lg:gap-5">
+          <section className="flex min-h-0 flex-1 flex-col items-center gap-3 lg:gap-5">
             <Countdown room={room} />
-            <Bubbles people={people} recipientId={room.recipient?.id ?? null} />
+            <Video
+              groupId={groupId as Id<'groups'>}
+              onLeave={() => void navigate(groupPage)}
+              fallback={<Bubbles people={people} recipientId={room.recipient?.id ?? null} />}
+            />
           </section>
           <Chat groupId={groupId as Id<'groups'>} room={room} messages={messages ?? undefined} />
         </div>
@@ -119,8 +127,99 @@ function Countdown({ room }: { room: Room }) {
   )
 }
 
+type VideoState = 'connecting' | 'live' | 'failed'
+
 /**
- * Where the video tiles would be: a picture bubble for each joined member. The
+ * The ZEGOCLOUD Video Conference Kit, with a room token from Convex (members
+ * only, while the room is open). Members join at once, with mic and camera
+ * off; the kit's own buttons turn them on. Camera-off members show as picture
+ * bubbles. The kit's chat, member list, timer, screen sharing, room details
+ * and leave screen are off: ours stay. Its hang-up button does what Leave
+ * does. Leaving the screen (Leave, the room closing) ends the call.
+ */
+function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave: () => void; fallback: ReactNode }) {
+  const { t } = useTranslation()
+  const roomToken = useAction(api.video.roomToken)
+  const container = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<VideoState>('connecting')
+  const leaveRef = useRef(onLeave)
+  leaveRef.current = onLeave
+
+  useEffect(() => {
+    let ended = false
+    let kit: { destroy(): void } | null = null
+    void (async () => {
+      try {
+        const [{ ZegoUIKitPrebuilt }, access] = await Promise.all([import('@zegocloud/zego-uikit-prebuilt'), roomToken({ groupId })])
+        if (ended || container.current === null) return
+        const kitToken = ZegoUIKitPrebuilt.generateKitTokenForProduction(access.appId, access.token, access.roomId, access.userId, access.userName)
+        const zp = ZegoUIKitPrebuilt.create(kitToken)
+        kit = zp
+        zp.joinRoom({
+          container: container.current,
+          scenario: { mode: ZegoUIKitPrebuilt.VideoConference },
+          layout: 'Grid',
+          showPreJoinView: false,
+          turnOnMicrophoneWhenJoining: false,
+          turnOnCameraWhenJoining: false,
+          useFrontFacingCamera: true,
+          showNonVideoUser: true,
+          showOnlyAudioUser: true,
+          showTextChat: false,
+          lowerLeftNotification: { showTextChat: false, showUserJoinAndLeave: false },
+          showUserList: false,
+          showRoomTimer: false,
+          showScreenSharingButton: false,
+          showRoomDetailsButton: false,
+          showLayoutButton: false,
+          showMoreButton: false,
+          showLeavingView: false,
+          showLeaveRoomConfirmDialog: false,
+          sharedLinks: [],
+          onUserAvatarSetter: (users) => {
+            for (const user of users) user.setUserAvatar?.(initialsImage(user.userName ?? ''))
+          },
+          onJoinRoom: () => {
+            if (!ended) setState('live')
+          },
+          // The kit's hang-up button: the same as Leave.
+          onLeaveRoom: () => {
+            if (!ended) leaveRef.current()
+          },
+        })
+      } catch (error) {
+        console.error('The video could not start.', error)
+        if (!ended) setState('failed')
+      }
+    })()
+    return () => {
+      ended = true
+      kit?.destroy()
+    }
+  }, [groupId, roomToken])
+
+  return (
+    <div className="relative flex min-h-0 w-full flex-1 flex-col items-center">
+      {state !== 'live' && (
+        <div className="flex w-full flex-col items-center gap-2 lg:min-h-0 lg:flex-1">
+          {fallback}
+          <p role="status" className="text-sm text-white/70">
+            {t(state === 'failed' ? 'room.videoFailed' : 'room.videoConnecting')}
+          </p>
+        </div>
+      )}
+      {/* Full size from the start, hidden until the call has joined.
+          isolation keeps the kit's layers below the spotlight. */}
+      <div
+        ref={container}
+        className={`absolute inset-0 isolate overflow-hidden rounded-2xl lg:rounded-3xl ${state === 'live' ? '' : 'invisible'}`}
+      />
+    </div>
+  )
+}
+
+/**
+ * Before video starts, or if it can't: a picture bubble for each joined member. The
  * recipient's gets the crown. On a desktop the tiles share one row, as large as
  * the main area allows, at 3:4, so video tiles can take their place later.
  */
@@ -305,6 +404,37 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
       </div>
     </section>
   )
+}
+
+/**
+ * Keeps the screen awake while the room is open (Screen Wake Lock, where the
+ * browser has it: iPhone Safari 16.4 and later). The browser drops the lock
+ * when the page is hidden, so it's asked for again when the page comes back.
+ */
+function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!active || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | null = null
+    let stopped = false
+    const request = async () => {
+      if (document.hidden) return
+      try {
+        const next = await navigator.wakeLock.request('screen')
+        if (stopped) void next.release()
+        else lock = next
+      } catch {
+        // Not allowed right now (low battery mode, for example): the screen may lock.
+      }
+    }
+    const onVisibility = () => void request()
+    void request()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stopped = true
+      document.removeEventListener('visibilitychange', onVisibility)
+      void lock?.release()
+    }
+  }, [active])
 }
 
 /**

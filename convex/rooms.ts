@@ -1,7 +1,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server'
 import { ConvexError, v } from 'convex/values'
 import type { Id } from './_generated/dataModel'
-import { mutation, query, type QueryCtx } from './_generated/server'
+import { internalQuery, mutation, query, type QueryCtx } from './_generated/server'
 import { BURSTS, BURSTS_PER_SECOND, CHAT_MAX } from './lib/roomRules'
 import { MESSAGES_SHOWN, memberRoom, presence, requireOpenRoomMember } from './lib/rooms'
 
@@ -170,5 +170,20 @@ export const disconnect = mutation({
   handler: async (ctx, { sessionToken }) => {
     await presence.disconnect(ctx, sessionToken)
     return null
+  },
+})
+
+/**
+ * Video: who may get a room token, and for how long. The same rules as chat:
+ * a logged-in member, while the room is open on MoneyPot's clock. msLeft is
+ * the time before the room closes on that clock, so after Advance Time a
+ * token still ends at closing.
+ */
+export const videoAccess = internalQuery({
+  args: { groupId: v.id('groups') },
+  returns: v.object({ roomId: v.string(), userId: v.string(), userName: v.string(), msLeft: v.number() }),
+  handler: async (ctx, { groupId }) => {
+    const { user, round, now } = await requireOpenRoomMember(ctx, groupId)
+    return { roomId: round._id, userId: user._id, userName: user.name ?? '', msLeft: round.roomClosesAt! - now }
   },
 })
