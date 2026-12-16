@@ -72,9 +72,9 @@ export default function AnnouncementRoom() {
           <LanguageMenu saveToAccount />
         </header>
 
-        {/* Phone: the tiles in a row, then the chat filling the rest. Desktop:
-            the countdown at the top centre, large tiles filling the main area,
-            and the chat as a rolling feed along the bottom. */}
+        {/* Phone: the tiles in a row. Desktop: large tiles filling the main
+            area. At every width the chat is a short rolling feed along the
+            bottom, with older lines fading toward the top. */}
         <div className="flex min-h-0 flex-1 flex-col gap-3 lg:gap-5">
           <section className="flex flex-col items-center gap-3 lg:min-h-0 lg:flex-1 lg:gap-5">
             <Countdown room={room} />
@@ -130,7 +130,7 @@ function Bubbles({ people, recipientId }: { people: Person[]; recipientId: Id<'u
   return (
     // On a phone the wrapper adds nothing. On a desktop it's the size the tiles fit into.
     <div className="contents lg:block lg:min-h-0 lg:w-full lg:flex-1 lg:[container-type:size]">
-    <ul className="flex max-w-full gap-2 overflow-x-auto px-1 pt-6 pb-1 lg:h-full lg:max-w-none lg:items-center lg:justify-center lg:gap-6 lg:overflow-visible lg:p-0 lg:pt-10">
+    <ul className="no-scrollbar flex max-w-full gap-2 overflow-x-auto px-1 pt-6 pb-1 lg:h-full lg:max-w-none lg:items-center lg:justify-center lg:gap-6 lg:overflow-visible lg:p-0 lg:pt-10">
       {people.map(({ id, name, isMe }) => {
         const crowned = id === recipientId
         return (
@@ -227,11 +227,11 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
   }
 
   return (
-    <section className="relative flex min-h-0 flex-1 flex-col gap-3 lg:flex-none">
+    <section className="relative mt-auto flex flex-none flex-col gap-3">
       <ol
         ref={feed}
         aria-live="polite"
-        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-14 lg:room-feed-fade lg:h-44 lg:flex-none lg:pr-32 lg:[scrollbar-width:none] lg:text-lg lg:[&>li:first-child]:mt-auto"
+        className="room-feed-fade no-scrollbar flex h-44 flex-none flex-col gap-2 overflow-y-auto pr-14 lg:pr-32 lg:text-lg [&>li:first-child]:mt-auto"
       >
         {lines.map((line) => (
           <li key={line.id} className="flex items-start gap-2">
@@ -247,7 +247,7 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
       </ol>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 right-0 bottom-24 w-16 overflow-hidden lg:fixed lg:top-auto lg:right-10 lg:bottom-44 lg:h-[50vh] lg:w-28"
+        className="pointer-events-none fixed right-2 bottom-40 h-[45vh] w-16 overflow-hidden lg:right-10 lg:bottom-44 lg:h-[50vh] lg:w-28"
       >
         {floating.map(({ id, emoji, left }) => (
           <span

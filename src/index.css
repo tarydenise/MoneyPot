@@ -88,6 +88,13 @@ h3 {
   width: auto;
   height: min(calc(100cqh - 2.5rem), calc((100cqw - (var(--tiles) - 1) * 1.5rem) / var(--tiles) * 4 / 3), 40rem);
 }
+/* A scroll area with no visible scrollbar; it still scrolls. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 /* The chat's older lines fade toward the top. */
 @utility room-feed-fade {
   mask-image: linear-gradient(to top, black 55%, transparent);
