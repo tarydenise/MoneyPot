@@ -4,6 +4,8 @@ import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { closeAtStripe } from './cardPayments'
 import { getClockSettings } from './clock'
 import { isFrozen, owedCents } from './debts'
+import type { Goal } from './goalRules'
+import { goalOf } from './goals'
 import { CANCEL_AFTER_DAYS, GROUP_LIMIT, groupDetailsProblem, type GroupDetails } from './groupRules'
 import { makeInviteCode } from './inviteCode'
 import { moveMoney } from './money'
@@ -114,8 +116,9 @@ export async function joinGroup(
   payment: DepositPayment,
   at: number,
 ) {
-  await addMember(ctx, groupId, user._id, payment, at)
+  // SR5: the goal typed on the invite page goes with the new membership.
   const invite = await getInvite(ctx, groupId, user._id)
+  await addMember(ctx, groupId, user._id, payment, at, invite && goalOf(invite))
   if (invite !== null) await ctx.db.delete('pendingInvites', invite._id)
   // For example a card form still open in another tab.
   await closeCardDeposits(ctx, groupId, user._id)
@@ -232,6 +235,7 @@ export async function addMember(
   userId: Id<'users'>,
   payment: DepositPayment,
   at: number,
+  goal: Goal | null = null,
 ) {
   const group = (await ctx.db.get('groups', groupId))!
   const amountCents = group.contributionCents
@@ -252,6 +256,12 @@ export async function addMember(
     source: payment.source,
     paidAt: at,
   })
-  await ctx.db.insert('memberships', { groupId, userId, joinedAt: at, autopayOn: false })
+  await ctx.db.insert('memberships', {
+    groupId,
+    userId,
+    joinedAt: at,
+    autopayOn: false,
+    ...(goal !== null && { goalTitle: goal.title, goalIcon: goal.icon }),
+  })
   await ctx.db.insert('groupHistory', { groupId, kind: 'join', at, userId })
 }

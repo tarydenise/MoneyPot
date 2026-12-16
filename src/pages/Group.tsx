@@ -8,7 +8,9 @@ import Avatar from '../components/Avatar'
 import BackLink from '../components/BackLink'
 import Button from '../components/Button'
 import Card from '../components/Card'
-import { PotOutline } from '../components/Icons'
+import GoalCardPanel from '../components/GoalCardPanel'
+import GoalEditor from '../components/GoalEditor'
+import { GoalIcon, PotOutline } from '../components/Icons'
 import Notice from '../components/Notice'
 import OrganizerSettings from '../components/OrganizerSettings'
 import PayoutBanner from '../components/PayoutBanner'
@@ -48,6 +50,7 @@ export default function Group() {
             <div className="flex min-w-0 flex-col gap-5">
               <ThisRound group={group} />
               <MyContributions group={group} />
+              {group.goalCardOffered && <GoalCardPanel group={group} />}
               {group.inviteCode !== null && <InviteCode code={group.inviteCode} cancelsAt={group.cancelsAt} />}
               {group.isOrganizer && group.status === 'joining' && (
                 <OrganizerSettings
@@ -142,8 +145,11 @@ function DepositIndicator({ deposit }: { deposit: NonNullable<GroupPage['myDepos
   )
 }
 
+/** Each member's picture, name and goal (SR5). The caller can edit their own goal. */
 function Members({ group }: { group: GroupPage }) {
   const { t } = useTranslation()
+  const [editing, setEditing] = useState(false)
+  const [saved, setSaved] = useState<'saved' | 'removed' | null>(null)
   return (
     <Card>
       <div className="flex items-baseline justify-between gap-3">
@@ -152,10 +158,53 @@ function Members({ group }: { group: GroupPage }) {
       </div>
       <ul className="mt-2 divide-y divide-aqua">
         {group.members.map((member) => (
-          <li key={member.id} className="flex items-center gap-3 py-3">
-            <Avatar name={member.name} className="size-11" />
-            <span className="min-w-0 font-semibold break-words">{member.name}</span>
-            {member.isOrganizer && <OrganizerTag />}
+          <li key={member.id} className="py-3">
+            <div className="flex items-center gap-3">
+              <Avatar name={member.name} className="size-11" />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 font-semibold break-words">{member.name}</span>
+                  {member.isOrganizer && <OrganizerTag />}
+                </p>
+                {member.goal === null ? (
+                  <p className="text-muted/80">{t('goal.noGoal')}</p>
+                ) : (
+                  <p className="flex items-center gap-1.5">
+                    <GoalIcon icon={member.goal.icon} className="size-4 shrink-0" />
+                    <span className="min-w-0 break-words">{member.goal.title}</span>
+                  </p>
+                )}
+              </div>
+              {member.isMe && group.canEditGoal && !editing && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSaved(null)
+                    setEditing(true)
+                  }}
+                  className="shrink-0 self-start font-semibold text-teal-mid hover:underline"
+                >
+                  {t(member.goal === null ? 'goal.set' : 'goal.edit')}
+                </button>
+              )}
+            </div>
+            {member.isMe && editing && (
+              <div className="mt-3">
+                <GoalEditor
+                  groupId={group.id}
+                  goal={member.goal}
+                  onDone={(result) => {
+                    setEditing(false)
+                    setSaved(result)
+                  }}
+                />
+              </div>
+            )}
+            {member.isMe && saved !== null && (
+              <p role="status" className="mt-2 text-sm font-semibold text-paid">
+                {t(`goal.${saved}`)}
+              </p>
+            )}
           </li>
         ))}
       </ul>

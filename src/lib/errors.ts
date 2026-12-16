@@ -42,6 +42,8 @@ const CODES: Record<string, string> = {
   REQUESTER_CANNOT_VOTE: 'errors.requesterCannotVote',
   VOTING_CLOSED: 'errors.votingClosed',
   NOT_REQUESTER: 'errors.notRequester',
+  GOAL_TITLE_TOO_LONG: 'errors.goalTitleTooLong',
+  GOAL_LOCKED: 'errors.goalLocked',
 }
 
 /** The translation key for an error from a Convex call. */

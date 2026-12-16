@@ -66,7 +66,9 @@
     "reasonInvalid": "Write a reason of 1 to 200 characters.",
     "requesterCannotVote": "You can't vote on your own request.",
     "votingClosed": "Voting on this request has closed.",
-    "notRequester": "Only the member who made this request can cancel it."
+    "notRequester": "Only the member who made this request can cancel it.",
+    "goalTitleTooLong": "Enter a goal of up to 40 characters.",
+    "goalLocked": "Goals can't change once the group has ended."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
@@ -452,6 +454,21 @@
     "dateTime": "{{month}} {{day}}, {{year}}, {{time}}",
     "payoutTime": "{{weekday}}, {{month}} {{day}}, {{time}} {{zone}}"
   },
+  "goal": {
+    "yourGoal": "Your goal",
+    "optional": "(optional)",
+    "titleLabel": "Goal title",
+    "placeholder": "What are you saving for?",
+    "iconsLabel": "Goal icon",
+    "noGoal": "No goal set",
+    "set": "Set goal",
+    "edit": "Edit goal",
+    "save": "Save goal",
+    "cancel": "Cancel",
+    "saved": "Goal saved.",
+    "removed": "Goal removed.",
+    "emptyRemoves": "Leave the title empty to remove your goal."
+  },
   "goalCard": {
     "helpedMe": "MoneyPot helped me save for my...",
     "download": "Download goal card",
@@ -464,6 +481,16 @@
       "family": "Family",
       "business": "Business",
       "savings": "Savings"
-    }
+    },
+    "ready": "Your goal card is ready",
+    "title": "Your goal card",
+    "edit": "Edit",
+    "downloadShort": "Download",
+    "addGoal": "Add a goal to make your goal card.",
+    "noGoalLocked": "You didn't set a goal in this group, so there's no goal card.",
+    "notYet": "Your goal card opens once you receive the pot in this group.",
+    "downloading": "Making your image…",
+    "downloadFailed": "The image couldn't be made. Please try again.",
+    "downloaded": "Goal card downloaded."
   }
 }

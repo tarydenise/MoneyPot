@@ -163,6 +163,10 @@ export default defineSchema({
     userId: v.id('users'),
     groupId: v.id('groups'),
     enteredAt: v.number(),
+    // SR5: the goal typed on the invite page, saved on Accept and pay. It
+    // moves to the membership when the security deposit is paid.
+    goalTitle: v.optional(v.string()),
+    goalIcon: v.optional(goalIcon),
   })
     .index('by_user', ['userId'])
     .index('by_group', ['groupId'])

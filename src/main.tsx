@@ -10,6 +10,7 @@ import './i18n'
 import './index.css'
 import CreateGroup from './pages/CreateGroup'
 import Dashboard from './pages/Dashboard'
+import GoalCard from './pages/GoalCard'
 import Group from './pages/Group'
 import Home from './pages/Home'
 import Invite from './pages/Invite'
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/groups/new" element={<CreateGroup />} />
             <Route path="/groups/:groupId" element={<Group />} />
+            <Route path="/groups/:groupId/goal-card" element={<GoalCard />} />
             <Route path="/invites/:groupId" element={<Invite />} />
             <Route path="/contributions/:contributionId/pay" element={<PayContribution />} />
             <Route path="/debts/:debtId/repay" element={<RepayDebt />} />

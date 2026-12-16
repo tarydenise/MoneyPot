@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../../convex/_generated/api'
 import type { Id } from '../../convex/_generated/dataModel'
+import { DEFAULT_GOAL_ICON, type Goal } from '../../convex/lib/goalRules'
 import Avatar from '../components/Avatar'
 import BackLink from '../components/BackLink'
 import Button from '../components/Button'
 import FrozenBanner from '../components/FrozenBanner'
+import GoalFields from '../components/GoalFields'
 import { LockIcon, PotOutline, ShieldIcon } from '../components/Icons'
 import PayPanel from '../components/PayPanel'
 import { StatusChip } from '../components/Tags'
@@ -27,6 +29,8 @@ export default function Invite() {
   const openJoin = useAction(api.paymentsActions.openJoin)
   // Kept while paying: the invite is gone as soon as the payment is recorded.
   const [paying, setPaying] = useState<Review | null>(null)
+  // SR5: optional. Kept here so it's still filled in after going back from paying.
+  const [goal, setGoal] = useState<Goal>({ title: '', icon: DEFAULT_GOAL_ICON })
 
   function openGroup(id: Id<'groups'>) {
     void navigate(`/groups/${id}`, { replace: true, state: { notice: 'group.joined' } })
@@ -56,18 +60,35 @@ export default function Invite() {
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
       <BackLink label={t('nav.dashboard')} to="/dashboard" />
-      {review === null ? <p>{t('invite.gone')}</p> : <ReviewCard review={review} onAccept={() => setPaying(review)} />}
+      {review === null ? <p>{t('invite.gone')}</p> : <ReviewCard review={review} goal={goal} onGoalChange={setGoal} onAccept={() => setPaying(review)} />}
     </div>
   )
 }
 
-function ReviewCard({ review, onAccept }: { review: Review; onAccept: () => void }) {
+type ReviewProps = { review: Review; goal: Goal; onGoalChange: (goal: Goal) => void; onAccept: () => void }
+
+function ReviewCard({ review, goal, onGoalChange, onAccept }: ReviewProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const decline = useMutation(api.invites.decline)
+  const setGoalOnInvite = useMutation(api.goals.setOnInvite)
   const me = useQuery(api.users.me)
   const [declining, setDeclining] = useState(false)
+  const [accepting, setAccepting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // The goal is saved with the invite, and joins with the member once the security deposit is paid.
+  async function onAcceptClick() {
+    setAccepting(true)
+    setError(null)
+    try {
+      await setGoalOnInvite({ groupId: review.groupId, goal })
+      onAccept()
+    } catch (err) {
+      setError(t(errorKey(err)))
+      setAccepting(false)
+    }
+  }
 
   async function onDecline() {
     setDeclining(true)
@@ -120,6 +141,13 @@ function ReviewCard({ review, onAccept }: { review: Review; onAccept: () => void
         </span>
       </p>
 
+      <section className="flex flex-col gap-2">
+        <label htmlFor="goal-title" className="font-display font-semibold">
+          {t('goal.yourGoal')} <span className="font-sans font-normal text-muted">{t('goal.optional')}</span>
+        </label>
+        <GoalFields id="goal-title" value={goal} onChange={onGoalChange} />
+      </section>
+
       {me?.isFrozen && <FrozenBanner />}
       {review.atGroupLimit && <p className="font-semibold">{t('errors.groupLimit')}</p>}
       {error !== null && (
@@ -129,13 +157,13 @@ function ReviewCard({ review, onAccept }: { review: Review; onAccept: () => void
       )}
       <Button
         variant={me?.isFrozen ? 'locked' : 'main'}
-        disabled={!me || me.isFrozen || review.atGroupLimit || declining}
-        onClick={onAccept}
+        disabled={!me || me.isFrozen || review.atGroupLimit || declining || accepting}
+        onClick={() => void onAcceptClick()}
       >
         {me?.isFrozen && <LockIcon className="size-4" />}
         {t('invite.accept', { amount: formatMoney(review.contributionCents) })}
       </Button>
-      <Button disabled={declining} onClick={() => void onDecline()}>
+      <Button disabled={declining || accepting} onClick={() => void onDecline()}>
         {t('invite.decline')}
       </Button>
     </>

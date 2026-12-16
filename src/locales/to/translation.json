@@ -66,7 +66,9 @@
     "reasonInvalid": "Tohi ha ʻuhinga ʻoku mataʻitohi ʻe 1 ki he 200.",
     "requesterCannotVote": "ʻOku ʻikai lava ke ke fili ki hoʻo kole pē ʻaʻau.",
     "votingClosed": "Kuo tāpuni ʻa e fili ki he kole ko ʻeni.",
-    "notRequester": "Ko e mēmipa pē naʻá ne fai ʻa e kole ko ʻeni ʻe lava ke ne kaniseli ia."
+    "notRequester": "Ko e mēmipa pē naʻá ne fai ʻa e kole ko ʻeni ʻe lava ke ne kaniseli ia.",
+    "goalTitleTooLong": "Hū ha taumuʻa ʻo aʻu ki he mataʻitohi ʻe 40.",
+    "goalLocked": "ʻOku ʻikai lava ke liliu ʻa e ngaahi taumuʻa hili hono ngata ʻa e kulupu."
   },
   "dashboard": {
     "greeting": "Mālō e lelei, {{name}}",
@@ -431,6 +433,21 @@
     "dateTime": "{{day}} {{month}} {{year}}, {{time}}",
     "payoutTime": "{{weekday}}, {{day}} {{month}}, {{time}} {{zone}}"
   },
+  "goal": {
+    "yourGoal": "Hoʻo taumuʻa",
+    "optional": "(ʻikai fiemaʻu)",
+    "titleLabel": "Hingoa ʻo e taumuʻa",
+    "placeholder": "Ko e hā ʻoku ke tānaki paʻanga ki ai?",
+    "iconsLabel": "Fakaʻilonga ʻo e taumuʻa",
+    "noGoal": "ʻOku ʻikai ha taumuʻa",
+    "set": "Fokotuʻu taumuʻa",
+    "edit": "Liliu taumuʻa",
+    "save": "Tauhi taumuʻa",
+    "cancel": "Kaniseli",
+    "saved": "Kuo tauhi ʻa e taumuʻa.",
+    "removed": "Kuo toʻo ʻa e taumuʻa.",
+    "emptyRemoves": "Tuku ke ʻatā ʻa e hingoa ke toʻo hoʻo taumuʻa."
+  },
   "goalCard": {
     "helpedMe": "Naʻe tokoniʻi au ʻe MoneyPot ke u tānaki paʻanga ki hoku...",
     "download": "Fakahifo ʻa e kaati taumuʻa",
@@ -443,6 +460,16 @@
       "family": "Fāmili",
       "business": "Pisinisi",
       "savings": "Tānaki paʻanga"
-    }
+    },
+    "ready": "Kuo mateuteu hoʻo kaati taumuʻa",
+    "title": "Hoʻo kaati taumuʻa",
+    "edit": "Liliu",
+    "downloadShort": "Fakahifo",
+    "addGoal": "Fokotuʻu ha taumuʻa ke faʻu hoʻo kaati taumuʻa.",
+    "noGoalLocked": "Naʻe ʻikai te ke fokotuʻu ha taumuʻa ʻi he kulupu ko ʻeni, ko ia ʻoku ʻikai ha kaati taumuʻa.",
+    "notYet": "ʻE ava hoʻo kaati taumuʻa ʻi hoʻo maʻu ʻa e kulo ʻi he kulupu ko ʻeni.",
+    "downloading": "ʻOku faʻu hoʻo ʻīmisi…",
+    "downloadFailed": "Naʻe ʻikai lava ke faʻu ʻa e ʻīmisi. Kātaki ʻo toe feinga.",
+    "downloaded": "Kuo fakahifo ʻa e kaati taumuʻa."
   }
 }

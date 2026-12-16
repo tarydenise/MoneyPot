@@ -3,6 +3,7 @@ import { ConvexError, v } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { getNow } from './lib/clock'
+import { goalOf, goalsOpen, goalValue } from './lib/goals'
 import { requireUser } from './lib/currentUser'
 import {
   cancelGroup,
@@ -182,10 +183,17 @@ export const page = query({
           id: v.id('users'),
           name: v.string(),
           isOrganizer: v.boolean(),
+          isMe: v.boolean(),
           paidThisRound: v.boolean(),
           receivedPot: v.boolean(),
+          // SR5: only members get here, so only members see goals.
+          goal: goalValue,
         }),
       ),
+      // SR5: the caller can change their goal (Joining or Active), and has
+      // received the pot here, so their goal card is offered.
+      canEditGoal: v.boolean(),
+      goalCardOffered: v.boolean(),
       // The caller's own, by round. No one else sees who missed a round.
       myContributions: v.array(
         v.object({
@@ -307,8 +315,10 @@ export const page = query({
         id: member.userId,
         name: await nameOf(member.userId),
         isOrganizer: member.userId === group.organizerId,
+        isMe: member.userId === userId,
         paidThisRound: paid.has(member.userId),
         receivedPot: received.has(member.userId),
+        goal: goalOf(member),
       })
     }
     const deposit = await ctx.db
@@ -427,6 +437,8 @@ export const page = query({
       lastPayout: last && { roundId: last._id, round: last.number, name: await nameOf(last.recipientId), at: last.processedAt! },
       myPot,
       members,
+      canEditGoal: goalsOpen(group),
+      goalCardOffered: received.has(userId),
       myContributions,
       myDeposit: deposit && { amountCents: deposit.amountCents, state: deposit.state },
       myAutopay: {
