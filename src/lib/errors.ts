@@ -33,6 +33,15 @@ const CODES: Record<string, string> = {
   NOT_MEMBER: 'errors.notMember',
   GROUP_NOT_ACTIVE: 'errors.groupNotActive',
   NO_SAVED_CARD: 'errors.noSavedCard',
+  REQUEST_GROUP_NOT_ACTIVE: 'errors.requestGroupNotActive',
+  REQUESTS_CLOSED: 'errors.requestsClosed',
+  ALREADY_RECEIVED: 'errors.alreadyReceived',
+  REQUESTS_UNAVAILABLE: 'errors.requestsUnavailable',
+  REQUEST_OPEN: 'errors.requestOpen',
+  REASON_INVALID: 'errors.reasonInvalid',
+  REQUESTER_CANNOT_VOTE: 'errors.requesterCannotVote',
+  VOTING_CLOSED: 'errors.votingClosed',
+  NOT_REQUESTER: 'errors.notRequester',
 }
 
 /** The translation key for an error from a Convex call. */

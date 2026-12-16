@@ -113,3 +113,11 @@ export const REMINDER_DAYS = 2
 export function reminderAt(dueAt: number): number {
   return mountainToMs(addDays(mountainDate(dueAt), -REMINDER_DAYS), mountainMinuteOfDay(dueAt))
 }
+
+/**
+ * SR2 (Payout Requests): when new requests close. One calendar day before the
+ * payout day, at the payout deadline's Mountain Time clock time.
+ */
+export function requestCutoffAt(dueAt: number): number {
+  return mountainToMs(addDays(mountainDate(dueAt), -1), mountainMinuteOfDay(dueAt))
+}

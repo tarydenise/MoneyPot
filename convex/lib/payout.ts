@@ -5,6 +5,7 @@ import { repayFromPot } from './debts'
 import { getMemberships } from './groups'
 import { moveMoney } from './money'
 import { notify } from './notify'
+import { closeVoting, eligibleIds } from './payoutRequests'
 import { openRound, roundsDue } from './rounds'
 
 // The payout deadline (build spec section 5). One payout deadline is every
@@ -55,12 +56,21 @@ async function settleContributions(ctx: MutationCtx, { group, round, memberIds }
   const missed = contributions.filter((c) => c.status === 'unpaid')
   for (const { _id } of missed) await ctx.db.patch('contributions', _id, { status: 'missed' })
 
-  // 3. SR2 (Payout Requests): voting closes here. An approved request's
-  // requester becomes the recipient, with chosenBy 'request'.
+  // 3. SR2 (Payout Requests): voting closes.
+  const approvedId = await closeVoting(ctx, round)
 
-  // 4. The recipient.
-  const recipientId = await drawRecipient(ctx, group._id, memberIds)
-  await ctx.db.patch('rounds', round._id, { processedAt: round.dueAt, recipientId, chosenBy: 'draw' })
+  // 4. The recipient: the approved request's requester, otherwise a random draw.
+  const eligible = await eligibleIds(ctx, group._id, memberIds)
+  if (eligible.length === 0) throw new Error(`Group ${group._id} has no member left to receive the pot`)
+  if (approvedId !== null && !eligible.includes(approvedId)) {
+    throw new Error(`Approved requester ${approvedId} has already received the pot`)
+  }
+  const recipientId = approvedId ?? drawRecipient(eligible)
+  await ctx.db.patch('rounds', round._id, {
+    processedAt: round.dueAt,
+    recipientId,
+    chosenBy: approvedId === null ? 'draw' : 'request',
+  })
 
   // 5 and 6. The recipient's own miss uses no security deposit and records no debt.
   for (const contribution of missed) {
@@ -70,14 +80,7 @@ async function settleContributions(ctx: MutationCtx, { group, round, memberIds }
 }
 
 /** A random draw from the members who haven't received the pot. Convex seeds Math.random on the server. */
-async function drawRecipient(ctx: QueryCtx, groupId: Id<'groups'>, memberIds: Id<'users'>[]) {
-  const rounds = await ctx.db
-    .query('rounds')
-    .withIndex('by_group_number', (q) => q.eq('groupId', groupId))
-    .collect()
-  const received = new Set(rounds.map((r) => r.recipientId))
-  const eligible = memberIds.filter((id) => !received.has(id))
-  if (eligible.length === 0) throw new Error(`Group ${groupId} has no member left to receive the pot`)
+function drawRecipient(eligible: Id<'users'>[]) {
   return eligible[Math.floor(Math.random() * eligible.length)]
 }
 

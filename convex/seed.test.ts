@@ -336,6 +336,37 @@ describe('Family Savings', () => {
     expect(wallets.find((w) => w.userId === casey._id)!.balanceCents).toBe(5_000)
   })
 
+  test("SR2 (Payout Requests): Ben's seeded request is approved at Day 7 at T, and he receives the pot", async () => {
+    const t = await firstSeed()
+    const { ava, ben, casey } = await seededUsers(t)
+    vi.setSystemTime(DAY7_AT_T)
+    await t.mutation(internal.events.runJob, {})
+    const { rounds, requests, debts, entries, wallets } = await familySavings(t)
+    // Casey's yes, no other votes: 1–0.
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({ requesterId: ben._id, state: 'approved', closedAt: DAY7_AT_T })
+    // Ben's own Missed contribution uses no security deposit and records no
+    // debt. Ava's security deposit is already Used, so hers is a $50 debt to
+    // Ben. The pot is Casey's $50 autopay contribution.
+    expect(rounds[1]).toMatchObject({ recipientId: ben._id, chosenBy: 'request', potCents: 5_000 })
+    expect(debts).toMatchObject([{ debtorId: ava._id, creditorId: ben._id, amountCents: 5_000 }])
+    const balance = (id: Id<'users'>) => wallets.find((w) => w.userId === id)!.balanceCents
+    expect(balance(ben._id)).toBe(20_000)
+    expect(balance(casey._id)).toBe(5_000)
+    expect(balance(ava._id)).toBe(0)
+    // Each wallet equals the sum of its money entries.
+    for (const wallet of wallets) {
+      const sum = entries.reduce(
+        (total, e) =>
+          total +
+          (e.toKind === 'wallet' && e.toUserId === wallet.userId ? e.amountCents : 0) -
+          (e.fromKind === 'wallet' && e.fromUserId === wallet.userId ? e.amountCents : 0),
+        0,
+      )
+      expect(wallet.balanceCents).toBe(sum)
+    }
+  })
+
   test('group history: 3 joins, the start and the round 1 announcement', async () => {
     const t = await firstSeed()
     const { casey } = await seededUsers(t)

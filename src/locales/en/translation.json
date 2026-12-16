@@ -57,7 +57,16 @@
     "withdrawalOverBalance": "That's more than your wallet balance.",
     "notMember": "You aren't a member of this group.",
     "groupNotActive": "Autopay can be set only while the group is Active.",
-    "noSavedCard": "You have no saved card to use. Pay a contribution by card and save the card first."
+    "noSavedCard": "You have no saved card to use. Pay a contribution by card and save the card first.",
+    "requestGroupNotActive": "Payout requests work only while the group is Active.",
+    "requestsClosed": "New requests for this round closed one day before the payout day.",
+    "alreadyReceived": "You've already received the pot in this group, so you can't request it.",
+    "requestsUnavailable": "Only one member hasn't received the pot, so there's nothing to request.",
+    "requestOpen": "This round already has an open payout request.",
+    "reasonInvalid": "Write a reason of 1 to 200 characters.",
+    "requesterCannotVote": "You can't vote on your own request.",
+    "votingClosed": "Voting on this request has closed.",
+    "notRequester": "Only the member who made this request can cancel it."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
@@ -234,6 +243,43 @@
     "noCardTip": "Pay a contribution by card and save the card to use it for autopay.",
     "savedOn": "Autopay on: {{source}}.",
     "savedOff": "Autopay off."
+  },
+  "payoutRequest": {
+    "title": "Payout request",
+    "states": {
+      "open": "Open",
+      "approved": "Approved",
+      "notApproved": "Not approved"
+    },
+    "reason": "“{{reason}}”",
+    "yes": "Yes",
+    "no": "No",
+    "voteYes": "Vote yes",
+    "voteNo": "Vote no",
+    "voted": "Your vote: {{vote}}.",
+    "closes": "Closes {{time}}",
+    "closed": "Voting closed {{time}}",
+    "ownRequest": "You can't vote on your own request.",
+    "cancel": "Cancel request",
+    "cancelTitle": "Cancel your payout request?",
+    "cancelBody": "Its votes won't count. A new request can be made before {{time}}.",
+    "cancelConfirm": "Cancel request",
+    "cancelKeep": "Keep it",
+    "cancelled": "Request cancelled.",
+    "none": "No one has asked for this round's payout.",
+    "about": "If you need this round's pot, ask for it with a reason. Members vote until the payout deadline, and a tie counts as yes.",
+    "request": "Request this payout",
+    "reasonLabel": "Why do you need this payout?",
+    "reasonCount": "{{count}} of {{max}}",
+    "cutoff": "New requests close {{time}}.",
+    "send": "Send request",
+    "close": "Close",
+    "sent": "Request sent. Members can vote until the payout deadline.",
+    "blocked": {
+      "received": "You've already received the pot, but you can still vote on requests.",
+      "closed": "New requests for this round closed {{time}}.",
+      "oneLeft": "Requests aren't available: only one member hasn't received the pot."
+    }
   },
   "organizer": {
     "title": "Organizer Settings",

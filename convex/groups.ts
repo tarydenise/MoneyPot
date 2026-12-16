@@ -14,7 +14,9 @@ import {
   startGroup,
 } from './lib/groups'
 import { MEMBERS_MIN } from './lib/groupRules'
+import { eligibleIds, openRequestOf, voteTotals } from './lib/payoutRequests'
 import { currentRound } from './lib/rounds'
+import { requestCutoffAt } from './lib/time'
 import { scheduleNextEvent } from './lib/schedule'
 import { autopaySource, contributionStatus, depositState, frequency, groupDetails, groupStatus, moneyEntryKind } from './schema'
 
@@ -201,6 +203,30 @@ export const page = query({
         cardId: v.union(v.id('savedCards'), v.null()),
       }),
       savedCards: v.array(v.object({ id: v.id('savedCards'), brand: v.string(), last4: v.string() })),
+      // SR2 (Payout Requests): the current round's Open request, otherwise the
+      // last payout's decided one. Vote totals only, plus the caller's own vote.
+      payoutRequest: v.union(
+        v.null(),
+        v.object({
+          id: v.id('payoutRequests'),
+          requesterName: v.string(),
+          reason: v.string(),
+          state: v.union(v.literal('open'), v.literal('approved'), v.literal('notApproved')),
+          yes: v.number(),
+          no: v.number(),
+          myVote: v.union(v.literal('yes'), v.literal('no'), v.null()),
+          isMine: v.boolean(),
+          closesAt: v.number(),
+        }),
+      ),
+      // While Active: when new requests close, and why the caller can't request.
+      canRequest: v.union(
+        v.null(),
+        v.object({
+          cutoffAt: v.number(),
+          blocked: v.union(v.null(), v.literal('received'), v.literal('closed'), v.literal('oneLeft')),
+        }),
+      ),
       ledger: v.array(
         v.object({
           id: v.id('moneyEntries'),
@@ -327,6 +353,49 @@ export const page = query({
       }
     }
 
+    // SR2 (Payout Requests)
+    const shown =
+      (round && (await openRequestOf(ctx, round._id))) ??
+      (last &&
+        (await ctx.db
+          .query('payoutRequests')
+          .withIndex('by_round', (q) => q.eq('roundId', last!._id))
+          .collect())
+          .find((r) => r.state === 'approved' || r.state === 'notApproved')) ??
+      null
+    let payoutRequest = null
+    if (shown !== null && shown.state !== 'cancelled') {
+      const myVote = await ctx.db
+        .query('votes')
+        .withIndex('by_request_voter', (q) => q.eq('requestId', shown._id).eq('voterId', userId))
+        .unique()
+      payoutRequest = {
+        id: shown._id,
+        requesterName: await nameOf(shown.requesterId),
+        reason: shown.reason,
+        state: shown.state,
+        ...(await voteTotals(ctx, shown._id)),
+        myVote: myVote?.vote ?? null,
+        isMine: shown.requesterId === userId,
+        closesAt: (await ctx.db.get('rounds', shown.roundId))!.dueAt,
+      }
+    }
+    let canRequest = null
+    if (round !== null) {
+      const cutoffAt = requestCutoffAt(round.dueAt)
+      const eligible = await eligibleIds(ctx, groupId, members.map((m) => m.id))
+      canRequest = {
+        cutoffAt,
+        blocked: !eligible.includes(userId)
+          ? ('received' as const)
+          : eligible.length < 2
+            ? ('oneLeft' as const)
+            : (await getNow(ctx)) >= cutoffAt
+              ? ('closed' as const)
+              : null,
+      }
+    }
+
     const savedCards = await ctx.db
       .query('savedCards')
       .withIndex('by_user', (q) => q.eq('userId', userId))
@@ -366,6 +435,8 @@ export const page = query({
         cardId: membership.autopayCardId ?? null,
       },
       savedCards: savedCards.map((c) => ({ id: c._id, brand: c.brand, last4: c.last4 })),
+      payoutRequest,
+      canRequest,
       ledger,
       history,
     }

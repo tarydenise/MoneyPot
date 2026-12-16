@@ -12,6 +12,7 @@ import { PotOutline } from '../components/Icons'
 import Notice from '../components/Notice'
 import OrganizerSettings from '../components/OrganizerSettings'
 import PayoutBanner from '../components/PayoutBanner'
+import PayoutRequest from '../components/PayoutRequest'
 import { MyContributions, ThisRound } from '../components/RoundPanels'
 import { OrganizerTag, StatusChip } from '../components/Tags'
 import { formatDay, formatDollars, formatMoney, formatPayoutTime } from '../lib/format'
@@ -37,6 +38,7 @@ export default function Group() {
           <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.35fr_1fr]">
             <div className="flex min-w-0 flex-col gap-5">
               {group.myDeposit !== null && <DepositIndicator deposit={group.myDeposit} />}
+              <PayoutRequest group={group} />
               <Members group={group} />
             </div>
             {/* On a phone, the round and its Pay button come before the ledger. */}
