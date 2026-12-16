@@ -88,6 +88,26 @@ h3 {
   width: auto;
   height: min(calc(100cqh - 2.5rem), calc((100cqw - (var(--tiles) - 1) * 1.5rem) / var(--tiles) * 4 / 3), 40rem);
 }
+/* SR6 (Announcement Room) video: the video area is the frame for everything
+   the kit places with position: fixed (its phone toolbar, pop-ups and the
+   "Resume" sound prompt), so they stay inside it and never cover the chat,
+   message box or bursts. The sound prompt fills the video area, not the screen. */
+@utility room-video {
+  contain: layout paint;
+  transform: translateZ(0);
+  /* The kit's phone layout (its class in kit 2.18.5, pinned in package.json):
+     the tiles scroll above its toolbar (16.27vmin tall) when they don't all fit. */
+  & .kdokPV9jgsyFtd2e8Ek2 > div:first-child {
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding-bottom: 16.2666666667vmin;
+  }
+  & .zg_autoplay_mask {
+    position: absolute !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+}
 /* A scroll area with no visible scrollbar; it still scrolls. */
 @utility no-scrollbar {
   scrollbar-width: none;

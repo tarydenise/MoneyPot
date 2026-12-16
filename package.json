@@ -16,7 +16,7 @@
     "@stripe/react-stripe-js": "^8.0.0",
     "@stripe/stripe-js": "^10.5.0",
     "@tailwindcss/vite": "^4.3.5",
-    "@zegocloud/zego-uikit-prebuilt": "^2.18.5",
+    "@zegocloud/zego-uikit-prebuilt": "2.18.5",
     "convex": "^1.51.2",
     "driver.js": "^1.14.0",
     "html-to-image": "^1.11.13",

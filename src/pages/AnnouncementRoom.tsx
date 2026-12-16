@@ -13,6 +13,7 @@ import { useNow } from '../lib/clock'
 import { errorKey } from '../lib/errors'
 import { formatCountdown } from '../lib/format'
 import { initialsImage } from '../lib/initials'
+import { importKit, keepKitInside } from '../lib/kitLayers'
 
 type Room = NonNullable<FunctionReturnType<typeof api.rooms.room>>
 type Message = NonNullable<FunctionReturnType<typeof api.rooms.messages>>[number]
@@ -141,6 +142,7 @@ function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave:
   const { t } = useTranslation()
   const roomToken = useAction(api.video.roomToken)
   const container = useRef<HTMLDivElement>(null)
+  const layers = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<VideoState>('connecting')
   const leaveRef = useRef(onLeave)
   leaveRef.current = onLeave
@@ -148,10 +150,12 @@ function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave:
   useEffect(() => {
     let ended = false
     let kit: { destroy(): void } | null = null
+    let park: (() => void) | null = null
     void (async () => {
       try {
-        const [{ ZegoUIKitPrebuilt }, access] = await Promise.all([import('@zegocloud/zego-uikit-prebuilt'), roomToken({ groupId })])
-        if (ended || container.current === null) return
+        const [{ ZegoUIKitPrebuilt }, access] = await Promise.all([importKit(), roomToken({ groupId })])
+        if (ended || container.current === null || layers.current === null) return
+        park = keepKitInside(layers.current)
         const kitToken = ZegoUIKitPrebuilt.generateKitTokenForProduction(access.appId, access.token, access.roomId, access.userId, access.userName)
         const zp = ZegoUIKitPrebuilt.create(kitToken)
         kit = zp
@@ -175,6 +179,8 @@ function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave:
           showMoreButton: false,
           showLeavingView: false,
           showLeaveRoomConfirmDialog: false,
+          // On a phone the kit's toolbar stays shown, at the bottom of the video area, instead of popping up on a tap.
+          autoHideFooter: false,
           sharedLinks: [],
           onUserAvatarSetter: (users) => {
             for (const user of users) user.setUserAvatar?.(initialsImage(user.userName ?? ''))
@@ -195,6 +201,7 @@ function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave:
     return () => {
       ended = true
       kit?.destroy()
+      park?.()
     }
   }, [groupId, roomToken])
 
@@ -209,11 +216,14 @@ function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave:
         </div>
       )}
       {/* Full size from the start, hidden until the call has joined.
-          isolation keeps the kit's layers below the spotlight. */}
-      <div
-        ref={container}
-        className={`absolute inset-0 isolate overflow-hidden rounded-2xl lg:rounded-3xl ${state === 'live' ? '' : 'invisible'}`}
-      />
+          room-video keeps everything from the kit inside the video area: its
+          fixed-position toolbar and pop-ups, and the layers it puts on the
+          page body (moved into the layers box). isolation keeps them all below
+          the spotlight. */}
+      <div className={`room-video absolute inset-0 isolate overflow-hidden rounded-2xl lg:rounded-3xl ${state === 'live' ? '' : 'invisible'}`}>
+        <div ref={container} className="absolute inset-0" />
+        <div ref={layers} className="pointer-events-none absolute inset-0 z-10 [&>*]:pointer-events-auto" />
+      </div>
     </div>
   )
 }
