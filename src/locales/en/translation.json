@@ -71,8 +71,7 @@
     "goalLocked": "Goals can't change once the group has ended.",
     "roomClosed": "The Announcement Room isn't open.",
     "chatInvalid": "Write 1 to 200 characters.",
-    "burstInvalid": "That emoji isn't one of the choices.",
-    "burstTooSoon": "One burst a second, please."
+    "burstInvalid": "That emoji isn't one of the choices."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",

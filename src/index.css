@@ -80,6 +80,18 @@ h3 {
 @utility spotlight-coin {
   animation: coin-fall 3.6s linear var(--delay) infinite;
 }
+/* SR6 (Announcement Room), desktop: the tiles share one row, as large as the
+   tile area allows, at 3:4, so video tiles can replace them. The tile area is
+   the size container, --tiles is how many tiles there are, and the top 2.5rem
+   is room for the crown. */
+@utility room-tile {
+  width: auto;
+  height: min(calc(100cqh - 2.5rem), calc((100cqw - (var(--tiles) - 1) * 1.5rem) / var(--tiles) * 4 / 3), 40rem);
+}
+/* The chat's older lines fade toward the top. */
+@utility room-feed-fade {
+  mask-image: linear-gradient(to top, black 55%, transparent);
+}
 /* SR6 (Announcement Room): an emoji burst floats up and fades. */
 @keyframes burst-rise {
   from {

@@ -4,5 +4,6 @@
 export const CHAT_MAX = 200
 // The five bursts, in the order the room shows them (Figure 15).
 export const BURSTS = ['🎉', '👏', '🙌', '💛', '🔥'] as const
-// A member can send one burst a second.
-export const BURST_GAP_MS = 1_000
+// Members tap bursts as fast as they like. The server quietly drops any over
+// 5 a second per member, with no message.
+export const BURSTS_PER_SECOND = 5

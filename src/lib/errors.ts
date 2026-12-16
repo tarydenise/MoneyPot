@@ -47,7 +47,6 @@ const CODES: Record<string, string> = {
   ROOM_CLOSED: 'errors.roomClosed',
   CHAT_INVALID: 'errors.chatInvalid',
   BURST_INVALID: 'errors.burstInvalid',
-  BURST_TOO_SOON: 'errors.burstTooSoon',
 }
 
 /** The translation key for an error from a Convex call. */

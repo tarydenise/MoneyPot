@@ -71,8 +71,7 @@
     "goalLocked": "ʻOku ʻikai lava ke liliu ʻa e ngaahi taumuʻa hili hono ngata ʻa e kulupu.",
     "roomClosed": "ʻOku ʻikai ke ava ʻa e Loki Fanongonongo.",
     "chatInvalid": "Tohi ha mataʻitohi ʻe 1 ki he 200.",
-    "burstInvalid": "ʻOku ʻikai ko e emoji ia ʻe taha ʻo e ngaahi fili.",
-    "burstTooSoon": "Taha pē ʻi he sekoni, kātaki."
+    "burstInvalid": "ʻOku ʻikai ko e emoji ia ʻe taha ʻo e ngaahi fili."
   },
   "dashboard": {
     "greeting": "Mālō e lelei, {{name}}",

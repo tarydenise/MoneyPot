@@ -49,7 +49,7 @@ export default function AnnouncementRoom() {
       <h1 className="sr-only">
         {t('room.title')} · {room.groupName}
       </h1>
-      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-3 px-4 py-4 lg:px-8">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-3 px-4 py-4 lg:max-w-none lg:gap-5 lg:px-10 lg:pb-6">
         <header className="flex items-center gap-2">
           <button
             type="button"
@@ -72,12 +72,15 @@ export default function AnnouncementRoom() {
           <LanguageMenu saveToAccount />
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3 lg:grid lg:grid-cols-[1.1fr_1fr] lg:gap-8">
-          <section className="flex flex-col items-center gap-3 lg:justify-center">
+        {/* Phone: the tiles in a row, then the chat filling the rest. Desktop:
+            the countdown at the top centre, large tiles filling the main area,
+            and the chat as a rolling feed along the bottom. */}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 lg:gap-5">
+          <section className="flex flex-col items-center gap-3 lg:min-h-0 lg:flex-1 lg:gap-5">
             <Countdown room={room} />
             <Bubbles people={people} recipientId={room.recipient?.id ?? null} />
           </section>
-          <Chat groupId={groupId as Id<'groups'>} room={room} messages={messages ?? []} />
+          <Chat groupId={groupId as Id<'groups'>} room={room} messages={messages ?? undefined} />
         </div>
       </div>
     </div>
@@ -90,11 +93,11 @@ function Countdown({ room }: { room: Room }) {
   const now = useNow()
   if (room.recipient !== null) {
     return (
-      <p role="status" className="gold-metal animate-reveal max-w-full rounded-full px-6 py-2 text-center text-lg font-semibold break-words text-teal-dark shadow-lg shadow-gold/30">
+      <p role="status" className="gold-metal animate-reveal max-w-full rounded-full px-6 py-2 text-center text-lg font-semibold break-words text-teal-dark shadow-lg shadow-gold/30 lg:px-10 lg:py-3 lg:text-2xl">
         <Trans
           i18nKey="room.received"
           values={{ name: room.recipient.name }}
-          components={{ gold: <strong className="font-display text-2xl" /> }}
+          components={{ gold: <strong className="font-display text-2xl lg:text-4xl" /> }}
           shouldUnescape={false}
         />
       </p>
@@ -103,9 +106,9 @@ function Countdown({ room }: { room: Room }) {
   const left = now === null ? null : Math.max(room.dueAt - now, 0)
   return (
     <div className="flex flex-col items-center gap-1">
-      <p role="timer" className="flex items-center gap-3 rounded-full border-2 border-gold/70 px-6 py-2">
-        <span className="text-sm font-semibold tracking-widest text-gold uppercase">{t('room.payoutIn')}</span>
-        <span className="font-display text-3xl font-bold text-gold tabular-nums">{left === null ? '--:--' : formatCountdown(left)}</span>
+      <p role="timer" className="flex items-center gap-3 rounded-full border-2 border-gold/70 px-6 py-2 lg:gap-5 lg:px-10 lg:py-3">
+        <span className="text-sm font-semibold tracking-widest text-gold uppercase lg:text-base">{t('room.payoutIn')}</span>
+        <span className="font-display text-3xl font-bold text-gold tabular-nums lg:text-5xl">{left === null ? '--:--' : formatCountdown(left)}</span>
       </p>
       {left === 0 && (
         <p role="status" className="animate-pulse font-semibold">
@@ -116,35 +119,43 @@ function Countdown({ room }: { room: Room }) {
   )
 }
 
-/** Where the video tiles would be: a picture bubble for each joined member. The recipient's gets the crown. */
+/**
+ * Where the video tiles would be: a picture bubble for each joined member. The
+ * recipient's gets the crown. On a desktop the tiles share one row, as large as
+ * the main area allows, at 3:4, so video tiles can take their place later.
+ */
 function Bubbles({ people, recipientId }: { people: Person[]; recipientId: Id<'users'> | null }) {
   const { t } = useTranslation()
   if (people.length === 0) return <p className="py-8 text-white/70">{t('room.waiting')}</p>
   return (
-    <ul className="flex max-w-full gap-2 overflow-x-auto px-1 pt-6 pb-1 lg:flex-wrap lg:justify-center lg:gap-3">
+    // On a phone the wrapper adds nothing. On a desktop it's the size the tiles fit into.
+    <div className="contents lg:block lg:min-h-0 lg:w-full lg:flex-1 lg:[container-type:size]">
+    <ul className="flex max-w-full gap-2 overflow-x-auto px-1 pt-6 pb-1 lg:h-full lg:max-w-none lg:items-center lg:justify-center lg:gap-6 lg:overflow-visible lg:p-0 lg:pt-10">
       {people.map(({ id, name, isMe }) => {
         const crowned = id === recipientId
         return (
           <li
             key={id}
-            className={`relative flex aspect-[3/4] w-28 shrink-0 flex-col items-center justify-center rounded-2xl border-2 bg-white/5 sm:w-36 ${
+            style={{ '--tiles': people.length } as CSSProperties}
+            className={`relative flex aspect-[3/4] w-28 shrink-0 flex-col items-center justify-center rounded-2xl border-2 bg-white/5 sm:w-36 lg:room-tile lg:rounded-3xl ${
               crowned ? 'border-gold shadow-lg shadow-gold/30' : 'border-white/15'
             }`}
           >
-            {crowned && <CrownIcon className="absolute -top-5 h-8" />}
-            <Avatar name={name} className="size-16 text-2xl ring-2 ring-outline sm:size-20 sm:text-3xl" />
-            <span className="absolute right-2 bottom-2 left-2 truncate text-sm font-semibold">{isMe ? t('room.you', { name }) : name}</span>
+            {crowned && <CrownIcon className="absolute -top-5 h-8 lg:-top-9 lg:h-14" />}
+            <Avatar name={name} className="size-16 text-2xl ring-2 ring-outline sm:size-20 sm:text-3xl lg:size-32 lg:text-5xl" />
+            <span className="absolute right-2 bottom-2 left-2 truncate text-sm font-semibold lg:right-4 lg:bottom-3 lg:left-4 lg:text-lg">{isMe ? t('room.you', { name }) : name}</span>
           </li>
         )
       })}
     </ul>
+    </div>
   )
 }
 
 type Floating = { id: string; emoji: string; left: number }
 
 /** The chat, the recipient line at the reveal, emoji bursts floating up, the message box and the five burst buttons. */
-function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; messages: Message[] }) {
+function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; messages: Message[] | undefined }) {
   const { t } = useTranslation()
   const send = useMutation(api.rooms.send)
   const burst = useMutation(api.rooms.burst)
@@ -153,7 +164,7 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
   const feed = useRef<HTMLOListElement>(null)
 
   type Line = { id: string; at: number; name: string; kind: 'chat' | 'joined' | 'recipient'; text: string }
-  const lines: Line[] = messages
+  const lines: Line[] = (messages ?? [])
     .filter((m): m is Message & { kind: 'chat' | 'joined' } => m.kind !== 'emoji')
     .map((m) => ({ id: m.id, at: m.at, name: m.name, kind: m.kind, text: m.text }))
   if (room.recipient !== null) {
@@ -161,15 +172,26 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
     lines.sort((a, b) => a.at - b.at)
   }
 
-  // The newest line stays in view.
+  // The newest line stays in view, also when the feed changes size (a phone
+  // turned sideways, a window resized).
   useEffect(() => {
-    feed.current?.scrollTo({ top: feed.current.scrollHeight })
+    const el = feed.current
+    if (el === null) return
+    const pin = () => el.scrollTo({ top: el.scrollHeight })
+    pin()
+    const observer = new ResizeObserver(pin)
+    observer.observe(el)
+    return () => observer.disconnect()
   }, [lines.length])
 
-  // Bursts sent after the screen opened float up once.
+  // Only bursts that arrive after the screen has loaded float up, once each.
+  // Bursts already in the room when it loads (for example after a reload) never
+  // replay: the first loaded list only marks them as seen. The list is
+  // undefined until it has loaded, so an empty placeholder can't count as it.
   const [floating, setFloating] = useState<Floating[]>([])
   const seen = useRef<Set<string> | null>(null)
   useEffect(() => {
+    if (messages === undefined) return
     const bursts = messages.filter((m) => m.kind === 'emoji')
     if (seen.current === null) {
       seen.current = new Set(bursts.map((b) => b.id))
@@ -205,8 +227,12 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
   }
 
   return (
-    <section className="relative flex min-h-0 flex-1 flex-col gap-3">
-      <ol ref={feed} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-14">
+    <section className="relative flex min-h-0 flex-1 flex-col gap-3 lg:flex-none">
+      <ol
+        ref={feed}
+        aria-live="polite"
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-14 lg:room-feed-fade lg:h-44 lg:flex-none lg:pr-32 lg:[scrollbar-width:none] lg:text-lg lg:[&>li:first-child]:mt-auto"
+      >
         {lines.map((line) => (
           <li key={line.id} className="flex items-start gap-2">
             <Avatar name={line.name} className="mt-0.5 size-7 text-[0.65rem]" />
@@ -219,11 +245,14 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
           </li>
         ))}
       </ol>
-      <div aria-hidden="true" className="pointer-events-none absolute top-0 right-0 bottom-24 w-16 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 right-0 bottom-24 w-16 overflow-hidden lg:fixed lg:top-auto lg:right-10 lg:bottom-44 lg:h-[50vh] lg:w-28"
+      >
         {floating.map(({ id, emoji, left }) => (
           <span
             key={id}
-            className="animate-burst absolute bottom-0 text-4xl"
+            className="animate-burst absolute bottom-0 text-4xl lg:text-5xl"
             style={{ left: `${left}%` } as CSSProperties}
             onAnimationEnd={() => setFloating((now) => now.filter((f) => f.id !== id))}
           >
@@ -231,7 +260,9 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
           </span>
         ))}
       </div>
-      <form onSubmit={(event) => void onSubmit(event)} className="flex gap-2">
+      {/* On a desktop the message box and the bursts share one row. */}
+      <div className="contents lg:flex lg:flex-wrap lg:items-center lg:gap-x-4 lg:gap-y-2">
+      <form onSubmit={(event) => void onSubmit(event)} className="flex gap-2 lg:min-w-0 lg:flex-1">
         <label htmlFor="room-message" className="sr-only">
           {t('room.messageLabel')}
         </label>
@@ -243,7 +274,7 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
           autoComplete="off"
           placeholder={t('room.messagePlaceholder')}
           onChange={(event) => setText(event.target.value)}
-          className="min-w-0 flex-1 rounded-full bg-white/10 px-5 py-3 text-base text-white placeholder:text-white/60 focus:outline-2 focus:outline-gold"
+          className="min-w-0 flex-1 rounded-full bg-white/10 px-5 py-3 text-base text-white placeholder:text-white/60 focus:outline-2 focus:outline-gold lg:py-4 lg:text-lg"
         />
         <button
           type="submit"
@@ -254,11 +285,11 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
         </button>
       </form>
       {error !== null && (
-        <p role="alert" className="-mt-1 text-sm font-semibold text-[#ffb4b4]">
+        <p role="alert" className="-mt-1 text-sm font-semibold text-[#ffb4b4] lg:order-last lg:mt-0 lg:basis-full">
           {t(error)}
         </p>
       )}
-      <div role="group" aria-label={t('room.burstsLabel')} className="grid grid-cols-5 gap-2">
+      <div role="group" aria-label={t('room.burstsLabel')} className="grid grid-cols-5 gap-2 lg:w-96 lg:shrink-0">
         {BURSTS.map((emoji) => (
           <button
             key={emoji}
@@ -270,6 +301,7 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
             {emoji}
           </button>
         ))}
+      </div>
       </div>
     </section>
   )

@@ -2,7 +2,7 @@ import { getAuthUserId } from '@convex-dev/auth/server'
 import { ConvexError, v } from 'convex/values'
 import type { Id } from './_generated/dataModel'
 import { mutation, query, type QueryCtx } from './_generated/server'
-import { BURST_GAP_MS, BURSTS, CHAT_MAX } from './lib/roomRules'
+import { BURSTS, BURSTS_PER_SECOND, CHAT_MAX } from './lib/roomRules'
 import { MESSAGES_SHOWN, memberRoom, presence, requireOpenRoomMember } from './lib/rooms'
 
 // SR6 (Announcement Room). Only members of the group can join, read, chat or
@@ -113,19 +113,23 @@ export const send = mutation({
   },
 })
 
-/** An emoji burst: one of the five, at most one a second per member. */
+/**
+ * An emoji burst: one of the five. A member can tap as fast as they like;
+ * anything over 5 a second is quietly dropped, with no error.
+ */
 export const burst = mutation({
   args: { groupId: v.id('groups'), emoji: v.string() },
   returns: v.null(),
   handler: async (ctx, { groupId, emoji }) => {
     const { user, round, now } = await requireOpenRoomMember(ctx, groupId)
     if (!(BURSTS as readonly string[]).includes(emoji)) throw new ConvexError({ code: 'BURST_INVALID' })
-    const last = await ctx.db
+    const lastSecond = await ctx.db
       .query('roomMessages')
-      .withIndex('by_round_user_kind', (q) => q.eq('roundId', round._id).eq('userId', user._id).eq('kind', 'emoji'))
-      .order('desc')
-      .first()
-    if (last !== null && now - last.at < BURST_GAP_MS) throw new ConvexError({ code: 'BURST_TOO_SOON' })
+      .withIndex('by_round_user_kind', (q) =>
+        q.eq('roundId', round._id).eq('userId', user._id).eq('kind', 'emoji').gt('at', now - 1_000),
+      )
+      .take(BURSTS_PER_SECOND)
+    if (lastSecond.length >= BURSTS_PER_SECOND) return null
     await ctx.db.insert('roomMessages', { groupId, roundId: round._id, userId: user._id, kind: 'emoji', text: emoji, at: now })
     return null
   },

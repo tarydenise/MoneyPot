@@ -140,19 +140,27 @@ describe('in the room', () => {
     expect((await messagesOf(ava, groupId))!.map((m) => m.text.length)).toEqual([200, 200])
   })
 
-  test('bursts: only the five, at most one a second per member', async () => {
+  test('bursts: only the five; tap as fast as you like, and anything over 5 a second is quietly dropped', async () => {
     const { ava, ben, groupId } = await openRoom()
     await expect(burst(ava, groupId, '😀')).rejects.toMatchObject({ data: { code: 'BURST_INVALID' } })
     await expect(burst(ava, groupId, 'hello')).rejects.toMatchObject({ data: { code: 'BURST_INVALID' } })
-    for (const emoji of ['🎉', '👏', '🙌', '💛', '🔥']) {
-      await burst(ava, groupId, emoji)
-      vi.setSystemTime(Date.now() + 1_500)
+    const emojiCount = async () => (await messagesOf(ava, groupId))!.filter((m) => m.kind === 'emoji').length
+
+    // Eight taps in the same instant: five land, three are dropped with no error.
+    for (const emoji of ['🎉', '👏', '🙌', '💛', '🔥', '🎉', '👏', '🙌']) {
+      await expect(burst(ava, groupId, emoji)).resolves.toBeNull()
     }
-    await burst(ava, groupId, '🎉')
-    await expect(burst(ava, groupId, '🔥')).rejects.toMatchObject({ data: { code: 'BURST_TOO_SOON' } })
+    expect(await emojiCount()).toBe(5)
     // Another member isn't held up.
     await burst(ben, groupId, '🔥')
-    expect((await messagesOf(ava, groupId))!.filter((m) => m.kind === 'emoji')).toHaveLength(7)
+    expect(await emojiCount()).toBe(6)
+    // Still within the same second: dropped. A second later: they land again.
+    vi.setSystemTime(Date.now() + 500)
+    await burst(ava, groupId, '💛')
+    expect(await emojiCount()).toBe(6)
+    vi.setSystemTime(Date.now() + 1_500)
+    for (let i = 0; i < 5; i++) await burst(ava, groupId, '🔥')
+    expect(await emojiCount()).toBe(11)
   })
 })
 
