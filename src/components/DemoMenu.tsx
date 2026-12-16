@@ -12,7 +12,7 @@ import Field from './Field'
 const MIN = 1
 const MAX = 1440
 
-/** Ava's Demo menu. Payout Deadline comes in build item 6. */
+/** Ava's Demo menu: Reset Demo and Advance Time. */
 export default function DemoMenu() {
   const { t } = useTranslation()
   const resetDemo = useAction(api.demoActions.resetDemo)

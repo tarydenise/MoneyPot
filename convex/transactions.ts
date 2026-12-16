@@ -20,6 +20,8 @@ export const listMine = query({
       source: moneySide,
       groupName: v.union(v.string(), v.null()),
       at: v.number(),
+      // Paid by SR1 (Autopay).
+      autopay: v.boolean(),
       withdrawalStatus: v.optional(withdrawalStatus),
     }),
   ),
@@ -51,6 +53,7 @@ export const listMine = query({
         source: incoming ? entry.toKind : entry.fromKind,
         groupName: group ? group.name : null,
         at: entry.at,
+        autopay: entry.autopay === true,
         ...(transfer ? { withdrawalStatus: transfer.status } : {}),
       })
     }

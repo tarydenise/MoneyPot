@@ -54,7 +54,10 @@
     "debtChanged": "The amount you owe just changed. Please try again.",
     "timeInvalid": "Choose a time after the current MoneyPot time.",
     "withdrawalInvalid": "Enter an amount from $0.01 up to your wallet balance.",
-    "withdrawalOverBalance": "That's more than your wallet balance."
+    "withdrawalOverBalance": "That's more than your wallet balance.",
+    "notMember": "You aren't a member of this group.",
+    "groupNotActive": "Autopay can be set only while the group is Active.",
+    "noSavedCard": "You have no saved card to use. Pay a contribution by card and save the card first."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
@@ -194,7 +197,8 @@
     "ledger": "Group ledger",
     "ledgerRound": "{{label}} · Round {{round}}",
     "history": "Group history",
-    "joined": "You joined the group."
+    "joined": "You joined the group.",
+    "ledgerRoundAutopay": "{{label}} · Round {{round}} · autopay"
   },
   "round": {
     "paidOf": "{{paid}} of {{total}} paid",
@@ -213,6 +217,23 @@
     "missed": "Missed",
     "missedCovered": "Missed — covered",
     "done": "Contribution paid."
+  },
+  "autopay": {
+    "title": "Autopay",
+    "off": "Off",
+    "about": "Pays this group's contribution at the payout deadline if it's still Unpaid.",
+    "payFrom": "Pay from",
+    "sources": {
+      "wallet": "Wallet",
+      "card": "Saved card",
+      "walletThenCard": "Wallet, then saved card"
+    },
+    "withCard": "{{source}} · {{card}}",
+    "whichCard": "Which saved card",
+    "noCardAbout": "About card autopay",
+    "noCardTip": "Pay a contribution by card and save the card to use it for autopay.",
+    "savedOn": "Autopay on: {{source}}.",
+    "savedOff": "Autopay off."
   },
   "organizer": {
     "title": "Organizer Settings",
@@ -310,7 +331,8 @@
       "pending": "Pending",
       "complete": "Complete",
       "refused": "Refused"
-    }
+    },
+    "autopay": "{{label}} · autopay"
   },
   "withdraw": {
     "title": "Withdraw",

@@ -7,8 +7,26 @@ import { reminderAt } from './time'
 
 // The contribution rules shared by wallet and card payments.
 
-/** How a contribution was paid. */
-export type ContributionPayment = { source: 'wallet' } | { source: 'card'; cardPaymentId: Id<'cardPayments'> }
+/** How a contribution was paid, and whether autopay paid it. */
+export type ContributionPayment = ({ source: 'wallet' } | { source: 'card'; cardPaymentId: Id<'cardPayments'> }) & {
+  autopay?: boolean
+}
+
+/** The rounds due at a moment and not yet processed: earliest start first, then earliest creation. */
+export async function roundsDue(ctx: QueryCtx, dueAt: number) {
+  const rounds = await ctx.db
+    .query('rounds')
+    .withIndex('by_processedAt_dueAt', (q) => q.eq('processedAt', undefined).eq('dueAt', dueAt))
+    .collect()
+  const due = []
+  for (const round of rounds) due.push({ round, group: (await ctx.db.get('groups', round.groupId))! })
+  return due.sort(
+    (a, b) =>
+      a.group.startedAt! - b.group.startedAt! ||
+      a.group.createdAt - b.group.createdAt ||
+      a.group._creationTime - b.group._creationTime,
+  )
+}
 
 /** The current round is the lowest-numbered round not yet processed. */
 export async function currentRound(ctx: QueryCtx, groupId: Id<'groups'>) {
@@ -73,8 +91,14 @@ export async function recordContribution(
     groupId,
     roundId,
     cardPaymentId: payment.source === 'card' ? payment.cardPaymentId : undefined,
+    ...(payment.autopay ? { autopay: true } : {}),
   })
-  await ctx.db.patch('contributions', _id, { status: 'paid', paidAt: at, source: payment.source })
+  await ctx.db.patch('contributions', _id, {
+    status: 'paid',
+    paidAt: at,
+    source: payment.source,
+    ...(payment.autopay ? { autopay: true } : {}),
+  })
 }
 
 /** The contribution's open card payment, if it has one. There's never more than one. */

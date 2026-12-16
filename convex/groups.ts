@@ -16,7 +16,7 @@ import {
 import { MEMBERS_MIN } from './lib/groupRules'
 import { currentRound } from './lib/rounds'
 import { scheduleNextEvent } from './lib/schedule'
-import { contributionStatus, depositState, frequency, groupDetails, groupStatus, moneyEntryKind } from './schema'
+import { autopaySource, contributionStatus, depositState, frequency, groupDetails, groupStatus, moneyEntryKind } from './schema'
 
 /** Create group, with the security deposit paid from the wallet. */
 export const createWithWallet = mutation({
@@ -194,6 +194,13 @@ export const page = query({
         }),
       ),
       myDeposit: v.union(v.null(), v.object({ amountCents: v.number(), state: depositState })),
+      // SR1 (Autopay): the caller's own setting, and the saved cards it can use.
+      myAutopay: v.object({
+        on: v.boolean(),
+        source: v.union(autopaySource, v.null()),
+        cardId: v.union(v.id('savedCards'), v.null()),
+      }),
+      savedCards: v.array(v.object({ id: v.id('savedCards'), brand: v.string(), last4: v.string() })),
       ledger: v.array(
         v.object({
           id: v.id('moneyEntries'),
@@ -206,6 +213,7 @@ export const page = query({
           toName: v.union(v.string(), v.null()),
           // The round a contribution was for.
           round: v.union(v.number(), v.null()),
+          autopay: v.boolean(),
         }),
       ),
       history: v.array(
@@ -223,7 +231,8 @@ export const page = query({
     const groupId = ctx.db.normalizeId('groups', args.groupId)
     if (userId === null || groupId === null) return null
     const group = await ctx.db.get('groups', groupId)
-    if (group === null || (await getMembership(ctx, groupId, userId)) === null) return null
+    const membership = await getMembership(ctx, groupId, userId)
+    if (group === null || membership === null) return null
 
     const names = new Map<Id<'users'>, string>()
     const nameOf = async (id: Id<'users'> | undefined) => {
@@ -300,6 +309,7 @@ export const page = query({
         name: await nameOf(paidOut ? entry.toUserId : entry.fromUserId),
         toName: entry.kind === 'debtRepayment' ? await nameOf(entry.toUserId) : null,
         round: isContribution && entry.roundId !== undefined ? roundNumbers.get(entry.roundId)! : null,
+        autopay: entry.autopay === true,
       })
     }
 
@@ -316,6 +326,11 @@ export const page = query({
         debtsRepaidCents: repayments.reduce((sum, e) => sum + e.amountCents, 0),
       }
     }
+
+    const savedCards = await ctx.db
+      .query('savedCards')
+      .withIndex('by_user', (q) => q.eq('userId', userId))
+      .collect()
 
     const history = []
     const events = await ctx.db
@@ -345,6 +360,12 @@ export const page = query({
       members,
       myContributions,
       myDeposit: deposit && { amountCents: deposit.amountCents, state: deposit.state },
+      myAutopay: {
+        on: membership.autopayOn,
+        source: membership.autopaySource ?? null,
+        cardId: membership.autopayCardId ?? null,
+      },
+      savedCards: savedCards.map((c) => ({ id: c._id, brand: c.brand, last4: c.last4 })),
       ledger,
       history,
     }

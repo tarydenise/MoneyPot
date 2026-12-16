@@ -1,32 +1,17 @@
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
+import { payWalletAutopay } from './autopay'
 import { repayFromPot } from './debts'
 import { getMemberships } from './groups'
 import { moveMoney } from './money'
 import { notify } from './notify'
-import { openRound } from './rounds'
+import { openRound, roundsDue } from './rounds'
 
 // The payout deadline (build spec section 5). One payout deadline is every
-// round due at the same moment. Its card payments have been checked at Stripe
-// before this runs.
+// round due at the same moment. Its card payments have been checked at Stripe,
+// and card autopay has run, before this runs.
 
 type Due = { group: Doc<'groups'>; round: Doc<'rounds'>; memberIds: Id<'users'>[] }
-
-/** The rounds due at a moment and not yet processed: earliest start first, then earliest creation. */
-async function roundsDue(ctx: QueryCtx, dueAt: number) {
-  const rounds = await ctx.db
-    .query('rounds')
-    .withIndex('by_processedAt_dueAt', (q) => q.eq('processedAt', undefined).eq('dueAt', dueAt))
-    .collect()
-  const due = []
-  for (const round of rounds) due.push({ round, group: (await ctx.db.get('groups', round.groupId))! })
-  return due.sort(
-    (a, b) =>
-      a.group.startedAt! - b.group.startedAt! ||
-      a.group.createdAt - b.group.createdAt ||
-      a.group._creationTime - b.group._creationTime,
-  )
-}
 
 /** Open card payments for the contributions due at a moment, including any whose webhook came too late. */
 export async function openCardContributions(ctx: QueryCtx, dueAt: number) {
@@ -59,7 +44,8 @@ export async function runPayoutDeadline(ctx: MutationCtx, dueAt: number) {
 
 /** Pass 1 (steps 1–6). Returns the recipient. */
 async function settleContributions(ctx: MutationCtx, { group, round, memberIds }: Due): Promise<Id<'users'>> {
-  // 1. SR1 (Autopay): wallet autopay pays Unpaid contributions here.
+  // 1. SR1 (Autopay): wallet autopay. Card autopay ran before this mutation.
+  await payWalletAutopay(ctx, group, round)
 
   // 2. Unpaid becomes Missed.
   const contributions = await ctx.db

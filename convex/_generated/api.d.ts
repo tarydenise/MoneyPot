@@ -9,6 +9,7 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as autopay from "../autopay.js";
 import type * as clock from "../clock.js";
 import type * as contributions from "../contributions.js";
 import type * as crons from "../crons.js";
@@ -19,6 +20,7 @@ import type * as events from "../events.js";
 import type * as groups from "../groups.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
+import type * as lib_autopay from "../lib/autopay.js";
 import type * as lib_cardPayments from "../lib/cardPayments.js";
 import type * as lib_clock from "../lib/clock.js";
 import type * as lib_currentUser from "../lib/currentUser.js";
@@ -55,6 +57,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  autopay: typeof autopay;
   clock: typeof clock;
   contributions: typeof contributions;
   crons: typeof crons;
@@ -65,6 +68,7 @@ declare const fullApi: ApiFromModules<{
   groups: typeof groups;
   http: typeof http;
   invites: typeof invites;
+  "lib/autopay": typeof lib_autopay;
   "lib/cardPayments": typeof lib_cardPayments;
   "lib/clock": typeof lib_clock;
   "lib/currentUser": typeof lib_currentUser;

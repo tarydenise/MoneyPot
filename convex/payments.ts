@@ -6,7 +6,8 @@ import { getNow } from './lib/clock'
 import { requireUser } from './lib/currentUser'
 import { checkCanRepay, isFrozen, openCardRepaymentOf, owedCents, repayDebt } from './lib/debts'
 import { checkCanCreate, createGroup, isAtGroupLimit, joinGroup, joinProblem } from './lib/groups'
-import { getWallet, moveMoney } from './lib/money'
+import { cardToWallet } from './lib/cardPayments'
+import { getWallet } from './lib/money'
 import { checkCanPay, openCardPaymentOf, recordContribution } from './lib/rounds'
 import { cardPaymentOutcome, cardPaymentStatus, groupDetails, paySource } from './schema'
 
@@ -330,35 +331,6 @@ async function settleDebtRepayment(ctx: MutationCtx, payment: Doc<'cardPayments'
   }
   await repayDebt(ctx, debt, amountCents, { source: 'card', cardPaymentId }, at)
   await ctx.db.patch('cardPayments', cardPaymentId, { outcome: 'repaid' })
-}
-
-// A card payment that came too late to be used goes to the payer's wallet: two
-// entries, the card charge then the refund, in their own transaction history.
-// They have no group or debt, so no group ledger shows them.
-async function cardToWallet(
-  ctx: MutationCtx,
-  { _id: cardPaymentId, userId, amountCents }: Doc<'cardPayments'>,
-  kind: 'securityDeposit' | 'debtRepayment',
-  through: 'securityDeposit' | 'held',
-  at: number,
-) {
-  await moveMoney(ctx, {
-    kind,
-    amountCents,
-    at,
-    from: { kind: 'card', userId },
-    to: { kind: through, userId },
-    cardPaymentId,
-  })
-  await moveMoney(ctx, {
-    kind: 'refund',
-    amountCents,
-    at,
-    from: { kind: through, userId },
-    to: { kind: 'wallet', userId },
-    cardPaymentId,
-  })
-  await ctx.db.patch('cardPayments', cardPaymentId, { outcome: 'toWallet' })
 }
 
 /**

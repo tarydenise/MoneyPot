@@ -1,5 +1,6 @@
 import { useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../convex/_generated/api'
 import BackLink from '../components/BackLink'
@@ -46,7 +47,7 @@ export default function TransactionHistory() {
                   <tr key={item.id}>
                     <td className="py-3 pr-4">
                       <span className="flex flex-wrap items-center gap-2 font-semibold">
-                        {t(`money.${item.kind}`)}
+                        {typeOf(t, item)}
                         <WithdrawalStatus item={item} />
                       </span>
                     </td>
@@ -66,7 +67,7 @@ export default function TransactionHistory() {
               {transactions.map((item) => (
                 <li key={item.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <p className="font-semibold">{t(`money.${item.kind}`)}</p>
+                    <p className="font-semibold">{typeOf(t, item)}</p>
                     <p className="text-sm break-words text-muted">
                       {[
                         t(`transactions.sources.${item.source}`),
@@ -89,6 +90,12 @@ export default function TransactionHistory() {
       </Card>
     </div>
   )
+}
+
+/** The entry's label, with "· autopay" when SR1 (Autopay) paid it. */
+function typeOf(t: TFunction, item: Transaction) {
+  const label = t(`money.${item.kind}`)
+  return item.autopay ? t('transactions.autopay', { label }) : label
 }
 
 function Amount({ item }: { item: Transaction }) {

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import type { api } from '../../convex/_generated/api'
 import { formatMoney, formatPayoutTime } from '../lib/format'
+import Autopay from './Autopay'
 import Avatar from './Avatar'
 import Button from './Button'
 import Card from './Card'
@@ -86,7 +87,7 @@ const STATUS_STYLES = {
   missed: 'bg-chip text-chip-text',
 }
 
-/** The member's own contributions, with Pay for the current round. No one else sees this. */
+/** The member's own contributions, with Pay for the current round and autopay. No one else sees this. */
 export function MyContributions({ group }: { group: GroupPage }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -113,6 +114,7 @@ export function MyContributions({ group }: { group: GroupPage }) {
           {t('pay.button', { amount: formatMoney(group.contributionCents) })}
         </Button>
       )}
+      {group.status === 'active' && group.nextPayout !== null && <Autopay group={group} />}
     </Card>
   )
 }

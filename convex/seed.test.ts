@@ -316,6 +316,26 @@ describe('Family Savings', () => {
     expect(byUser(ben._id)).toMatchObject({ autopayOn: false })
   })
 
+  test("SR1 (Autopay): Casey's wallet autopay pays her round 2 contribution at Day 7 at T", async () => {
+    const t = await firstSeed()
+    const { casey } = await seededUsers(t)
+    vi.setSystemTime(DAY7_AT_T)
+    await t.mutation(internal.events.runJob, {})
+    const { rounds, contributions, entries, wallets } = await familySavings(t)
+    expect(rounds[1].processedAt).toBe(DAY7_AT_T)
+    expect(contributions[1].find((c) => c.userId === casey._id)).toMatchObject({
+      status: 'paid',
+      source: 'wallet',
+      autopay: true,
+      paidAt: DAY7_AT_T,
+    })
+    expect(entries.filter((e) => e.fromUserId === casey._id && e.roundId === rounds[1]._id)).toMatchObject([
+      { kind: 'contribution', amountCents: 5_000, fromKind: 'wallet', toKind: 'group', autopay: true, at: DAY7_AT_T },
+    ])
+    // $100 → $50, unless the draw picked her... it can't: she received round 1.
+    expect(wallets.find((w) => w.userId === casey._id)!.balanceCents).toBe(5_000)
+  })
+
   test('group history: 3 joins, the start and the round 1 announcement', async () => {
     const t = await firstSeed()
     const { casey } = await seededUsers(t)

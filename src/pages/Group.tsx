@@ -192,7 +192,10 @@ function Records({ group }: { group: GroupPage }) {
                     <p className="font-semibold">
                       {entry.round === null
                         ? t(`money.${entry.kind}`)
-                        : t('group.ledgerRound', { label: t(`money.${entry.kind}`), round: entry.round })}
+                        : t(entry.autopay ? 'group.ledgerRoundAutopay' : 'group.ledgerRound', {
+                            label: t(`money.${entry.kind}`),
+                            round: entry.round,
+                          })}
                     </p>
                     <p className="text-sm break-words text-muted">
                       {entry.toName === null ? entry.name : `${entry.name} → ${entry.toName}`} · {formatDay(entry.at)}

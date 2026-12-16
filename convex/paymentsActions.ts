@@ -5,7 +5,17 @@ import type Stripe from 'stripe'
 import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import { action, internalAction, type ActionCtx } from './_generated/server'
-import { closePayment, ensureCustomer, openPayment, savedCardOf, savedCardSession, stripeClient } from './lib/stripe'
+import {
+  chargeSavedCard,
+  closePayment,
+  ensureCustomer,
+  isRefusal,
+  openPayment,
+  paymentIntentOfError,
+  savedCardOf,
+  savedCardSession,
+  stripeClient,
+} from './lib/stripe'
 import { groupDetails } from './schema'
 
 const DEPOSIT_DESCRIPTION = 'MoneyPot security deposit'
@@ -275,11 +285,13 @@ export const repayDebtFromWallet = action({
 })
 
 /**
- * The payout deadline's card check (build spec section 4). Checks every open
- * card payment for the contributions due at once: one that succeeded is
- * recorded Paid, and any other is cancelled and stays Unpaid. Then it runs the
- * payout deadline. If Stripe can't settle one of them, this throws before the
- * payout deadline runs, and the safety check tries again within a minute.
+ * The payout deadline's card check (build spec section 4). First, every open
+ * card payment for the contributions due is checked at once: one that
+ * succeeded is recorded Paid, and any other is cancelled and stays Unpaid.
+ * Then SR1 (Autopay) charges saved cards. Then the payout deadline runs. If
+ * Stripe gives no clear answer for any of them, this throws before the payout
+ * deadline runs, and the safety check tries again within a minute. Nobody is
+ * marked Missed in the meantime, and no card is charged twice.
  */
 export const checkCardsAtDeadline = internalAction({
   args: { dueAt: v.number() },
@@ -292,11 +304,51 @@ export const checkCardsAtDeadline = internalAction({
     if (failed.length > 0) {
       throw new Error(`The payout deadline waits: ${failed.length} card payments couldn't be checked. ${failed[0].reason}`)
     }
-    // SR1 (Autopay): card autopay runs here.
-    await ctx.runMutation(internal.events.runJob, {})
+    // Only after the card check, so a contribution it recorded Paid is never charged again.
+    const charges = await ctx.runQuery(internal.autopay.cardCharges, { dueAt })
+    const charged = await Promise.allSettled(charges.map((charge) => chargeAutopay(ctx, stripe, charge)))
+    const unanswered = charged.filter((r) => r.status === 'rejected')
+    if (unanswered.length > 0) {
+      throw new Error(`The payout deadline waits: ${unanswered.length} autopay charges got no answer. ${unanswered[0].reason}`)
+    }
+    await ctx.runMutation(internal.events.runJob, { cardsCheckedFor: dueAt })
     return null
   },
 })
+
+type AutopayCharge = {
+  contributionId: Id<'contributions'>
+  stripeCustomerId: string
+  stripePaymentMethodId: string
+  amountCents: number
+}
+
+// One card autopay charge, recorded either way. Throws only when Stripe gives
+// no clear answer.
+async function chargeAutopay(ctx: ActionCtx, stripe: Stripe, charge: AutopayCharge) {
+  const { contributionId } = charge
+  let payment: Stripe.PaymentIntent
+  try {
+    payment = await chargeSavedCard(stripe, charge)
+  } catch (error) {
+    if (!isRefusal(error)) throw error
+    console.warn(`Autopay for contribution ${contributionId} was declined.`, error)
+    await ctx.runMutation(internal.autopay.recordCharge, {
+      contributionId,
+      stripePaymentIntentId: paymentIntentOfError(error) ?? `autopay-${contributionId}`,
+      succeeded: false,
+    })
+    return
+  }
+  if (payment.status !== 'succeeded' && payment.status !== 'requires_payment_method' && payment.status !== 'canceled') {
+    throw new Error(`Autopay for contribution ${contributionId} is still ${payment.status}`)
+  }
+  await ctx.runMutation(internal.autopay.recordCharge, {
+    contributionId,
+    stripePaymentIntentId: payment.id,
+    succeeded: payment.status === 'succeeded',
+  })
+}
 
 /** Cancels open payments that are no longer needed. One failure doesn't stop the rest. */
 export const closeOpenPayments = internalAction({

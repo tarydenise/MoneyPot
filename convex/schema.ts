@@ -145,6 +145,8 @@ export default defineSchema({
     joinedAt: v.number(),
     autopayOn: v.boolean(),
     autopaySource: v.optional(autopaySource),
+    // The saved card autopay charges, for the card sources.
+    autopayCardId: v.optional(v.id('savedCards')),
     goalTitle: v.optional(v.string()),
     goalIcon: v.optional(goalIcon),
   })

@@ -86,6 +86,39 @@ export async function closePayment(stripe: Stripe, paymentIntentId: string): Pro
   return payment.status === 'succeeded' ? 'succeeded' : 'cancelled'
 }
 
+/**
+ * SR1 (Autopay): charges a saved card while the member isn't there. The
+ * idempotency key is per contribution, so trying again never charges twice:
+ * Stripe answers with the first try's result. A decline throws Stripe's card
+ * error.
+ */
+export async function chargeSavedCard(
+  stripe: Stripe,
+  charge: { contributionId: string; stripeCustomerId: string; stripePaymentMethodId: string; amountCents: number },
+) {
+  return await stripe.paymentIntents.create(
+    {
+      amount: charge.amountCents,
+      currency: 'usd',
+      customer: charge.stripeCustomerId,
+      payment_method: charge.stripePaymentMethodId,
+      allowed_payment_method_types: ['card'],
+      off_session: true,
+      confirm: true,
+      description: 'MoneyPot contribution (autopay)',
+      metadata: { contributionId: charge.contributionId },
+    },
+    { idempotencyKey: `autopay-${charge.contributionId}` },
+  )
+}
+
+/** The payment a Stripe error is about, if it says. */
+export function paymentIntentOfError(error: unknown): string | undefined {
+  const raw = (error ?? {}) as { payment_intent?: { id?: unknown }; raw?: { payment_intent?: { id?: unknown } } }
+  const id = raw.payment_intent?.id ?? raw.raw?.payment_intent?.id
+  return typeof id === 'string' ? id : undefined
+}
+
 export type SavedCard = { stripePaymentMethodId: string; brand: string; last4: string }
 
 /** The card a payment used, if it's saved on the customer. */

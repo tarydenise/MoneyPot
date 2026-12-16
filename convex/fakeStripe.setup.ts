@@ -10,6 +10,17 @@ type Payment = {
   status: 'requires_payment_method' | 'succeeded' | 'canceled'
   payment_method: { id: string; customer: string | null; card: { brand: string; last4: string } } | null
   allowed_payment_method_types?: string[]
+  off_session?: boolean
+}
+
+type CreateParams = {
+  amount: number
+  customer?: string
+  allowed_payment_method_types?: string[]
+  // SR1 (Autopay): a saved card charged at once, while the member isn't there.
+  payment_method?: string
+  off_session?: boolean
+  confirm?: boolean
 }
 
 type TransferParams = {
@@ -41,6 +52,15 @@ export const stripeState = {
   // The answer to the next calls. noAnswer: nothing is made and no answer
   // comes back. lostAnswer: the transfer is made, but its answer is lost.
   transferAnswer: 'ok' as 'ok' | 'refuse' | 'noAnswer' | 'lostAnswer',
+  // SR1 (Autopay) charges, by idempotency key: the payment, or the decline.
+  autopay: new Map<string, { payment?: Payment; declined?: string }>(),
+  // Every off-session charge call, answered or not.
+  autopayCalls: 0,
+  // The answer to the next charge calls. A saved card whose ID has 0341 is
+  // declined, as Stripe's 4000 0000 0000 0341 card is once attached.
+  autopayAnswer: 'ok' as 'ok' | 'noAnswer' | 'lostAnswer',
+  // Runs while a charge is being made, to change things between the action and the mutation.
+  duringAutopay: undefined as undefined | (() => Promise<unknown>),
 }
 
 export function resetStripe() {
@@ -52,6 +72,10 @@ export function resetStripe() {
   stripeState.transfers.clear()
   stripeState.transferCalls = 0
   stripeState.transferAnswer = 'ok'
+  stripeState.autopay.clear()
+  stripeState.autopayCalls = 0
+  stripeState.autopayAnswer = 'ok'
+  stripeState.duringAutopay = undefined
   vi.stubEnv('STRIPE_CONNECTED_ACCOUNT_ID', CONNECTED_ACCOUNT)
   vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fake')
   vi.stubEnv('STRIPE_WEBHOOK_SECRET', WEBHOOK_SECRET)
@@ -89,7 +113,8 @@ export class FakeStripe {
   }
   customerSessions = { create: async () => ({ client_secret: 'cuss_secret' }) }
   paymentIntents = {
-    create: async (params: { amount: number; customer?: string; allowed_payment_method_types?: string[] }) => {
+    create: async (params: CreateParams, options?: { idempotencyKey?: string }) => {
+      if (params.confirm) return await chargeSaved(params, options?.idempotencyKey)
       await stripeState.duringCreate?.()
       const id = `pi_${stripeState.nextId++}`
       const payment: Payment = {
@@ -113,6 +138,54 @@ export class FakeStripe {
       return { ...payment }
     },
   }
+}
+
+const noAnswer = () =>
+  new RealStripe.errors.StripeConnectionError({ message: 'An error occurred with our connection to Stripe.' })
+
+const declineOf = (id: string) =>
+  new RealStripe.errors.StripeCardError({
+    message: 'Your card was declined.',
+    statusCode: 402,
+    code: 'card_declined',
+    payment_intent: { id },
+  } as ConstructorParameters<typeof RealStripe.errors.StripeCardError>[0])
+
+// An off-session charge of a saved card. The same idempotency key gets the
+// first try's answer back, as at Stripe.
+async function chargeSaved(params: CreateParams, key: string | undefined) {
+  stripeState.autopayCalls++
+  if (!key) throw new Error('An autopay charge needs an idempotency key')
+  if (!params.off_session || !params.payment_method || !params.customer) {
+    throw new Error('An autopay charge is off-session, with a saved card and its customer')
+  }
+  if (stripeState.autopayAnswer === 'noAnswer') throw noAnswer()
+  await stripeState.duringAutopay?.()
+  let done = stripeState.autopay.get(key)
+  if (done === undefined) {
+    const id = `pi_${stripeState.nextId++}`
+    const declined = params.payment_method.includes('0341')
+    const payment: Payment = {
+      id,
+      client_secret: `${id}_secret`,
+      amount: params.amount,
+      customer: params.customer,
+      status: declined ? 'requires_payment_method' : 'succeeded',
+      payment_method: {
+        id: params.payment_method,
+        customer: params.customer,
+        card: { brand: 'visa', last4: declined ? '0341' : '0077' },
+      },
+      allowed_payment_method_types: params.allowed_payment_method_types,
+      off_session: true,
+    }
+    stripeState.payments.set(id, payment)
+    done = declined ? { declined: id } : { payment }
+    stripeState.autopay.set(key, done)
+  }
+  if (stripeState.autopayAnswer === 'lostAnswer') throw noAnswer()
+  if (done.declined !== undefined) throw declineOf(done.declined)
+  return { ...done.payment! }
 }
 
 /** The user's card is charged at Stripe. MoneyPot hears about it from deliver(). */

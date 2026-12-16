@@ -8,13 +8,14 @@ import { retryPendingWithdrawals } from './lib/withdrawals'
 
 /**
  * The scheduled job: runs what's due, then waits for the next event. The card
- * check also calls it, to run the payout deadline it was checking.
+ * check also calls it, with cardsCheckedFor, to run the payout deadline whose
+ * card payments and card autopay it has just finished.
  */
 export const runJob = internalMutation({
-  args: {},
+  args: { cardsCheckedFor: v.optional(v.number()) },
   returns: v.null(),
-  handler: async (ctx) => {
-    await runEventsUpTo(ctx, await getNow(ctx))
+  handler: async (ctx, { cardsCheckedFor }) => {
+    await runEventsUpTo(ctx, await getNow(ctx), cardsCheckedFor)
     await scheduleNextEvent(ctx)
     return null
   },

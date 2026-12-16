@@ -30,6 +30,9 @@ const CODES: Record<string, string> = {
   PAYMENT_FAILED: 'errors.paymentFailed',
   WITHDRAWAL_INVALID: 'errors.withdrawalInvalid',
   WITHDRAWAL_OVER_BALANCE: 'errors.withdrawalOverBalance',
+  NOT_MEMBER: 'errors.notMember',
+  GROUP_NOT_ACTIVE: 'errors.groupNotActive',
+  NO_SAVED_CARD: 'errors.noSavedCard',
 }
 
 /** The translation key for an error from a Convex call. */
