@@ -80,9 +80,10 @@ Announcement Room video needs `ZEGOCLOUD_APP_ID` and `ZEGOCLOUD_SERVER_SECRET` (
 - **2026-12-16: Announcement Room video look.**
   - The video tiles match the room (Figure 15): no box of their own, our rounded outline, video filling each tile, and small round controls (mic, camera, hang up; on a phone also the camera flip) under the tiles.
   - The kit's "⋯" button is hidden. It held the kit's camera and microphone settings, so the browser's default camera and microphone are used.
-  - From the reveal until the room closes, the recipient's video tile has the gold frame and a "👑 Recipient" tab, camera on or off.
+  - From the reveal until the room closes, the recipient's video tile has the gold frame and a "👑 Recipient" tab, camera on or off. (Replaced by the crown below.)
   - The chat feed takes only the height its lines need (up to the same maximum as before), so the video reaches down to the chat.
 - **2026-12-16: "Tap for sound" in the Announcement Room.** When the browser blocks sound until a tap (iPhone Safari), the room shows its own "Tap for sound" button over the video instead of the kit's white "Resume" box. Tapping it runs the kit's resume, and the button goes away.
+- **2026-12-16: Crown on the recipient's video tile.** The "👑 Recipient" tab is gone. As before video, the recipient's tile has the gold frame and the crown sitting on its top edge, on every screen from the reveal until the room closes, camera on or off. The crown is drawn by the room above the video, placed from the tile's position and moved with it when the layout or window changes.
 - **2026-12-16: Goal title.** A goal title is 1–40 characters after trimming spaces, the same as a group name. A blank or spaces-only title means no goal.
 - **2026-12-16: Goal icon.** A goal always has a title and an icon. The icon picker starts on "Savings", so a member who types only a title still gets an icon.
 - **2026-12-16: Changing a goal.** A member can set, change or remove their own goal from the group page while the group is Joining or Active. Once the group is Completed or Cancelled, goals are locked. The goal card's Edit button follows the same rule.

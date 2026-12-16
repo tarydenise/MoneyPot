@@ -95,8 +95,8 @@ h3 {
    The kit's parts are marked with data-mp-* attributes (src/lib/kitTiles.ts)
    and restyled here to match the room (Figure 15): no box of its own (the
    teal background shows through), tiles in a grid with our rounded outline,
-   video filling each tile, the recipient's tile in gold with its tab, and
-   small round controls under the tiles. */
+   video filling each tile, the recipient's tile in gold (its crown is drawn
+   by the room above the kit), and small round controls under the tiles. */
 @utility room-video {
   contain: layout paint;
   transform: translateZ(0);
@@ -162,24 +162,6 @@ h3 {
   & [data-mp-recipient] {
     border-color: var(--color-gold) !important;
     box-shadow: 0 0 1rem rgb(247 201 94 / 0.35) !important;
-  }
-  & [data-mp-recipient]::after {
-    content: attr(data-mp-recipient);
-    position: absolute;
-    top: 0;
-    left: 50%;
-    z-index: 5;
-    translate: -50% 0;
-    padding: 0.15rem 0.75rem 0.25rem;
-    border-radius: 0 0 0.75rem 0.75rem;
-    background: var(--color-gold);
-    color: var(--color-teal-dark);
-    font-size: 0.8rem;
-    font-weight: 700;
-    white-space: nowrap;
-    @media (width >= 64rem) {
-      font-size: 1rem;
-    }
   }
   & [data-mp-footer] {
     position: static !important;

@@ -4,14 +4,14 @@
 // toolbar's leave button has a fixed ID. This marks the parts with our own
 // data- attributes, and index.css (.room-video) styles them, so nothing
 // depends on the kit's generated class names. Attributes only: no elements
-// are added inside the kit, so its own rendering is never disturbed.
+// are added inside the kit, so its own rendering is never disturbed. The
+// recipient's crown is drawn by the room above the kit, placed from the tile
+// markKit returns.
 
 export type TileMarks = {
   roomId: string
   /** The recipient's user ID once announced, until the room closes. */
   recipientId: string | null
-  /** The recipient tab's text, already translated ("👑 Recipient"). */
-  recipientLabel: string
 }
 
 // Tiles are about 3:4 (portrait), as in Figure 15.
@@ -35,8 +35,9 @@ type Mark = (typeof MARKS)[number]
  * Marks the kit's parts inside host (the video area). Safe to run as often as
  * the kit changes: each run also clears marks from anything that no longer
  * qualifies, since the kit rebuilds its layout as people join and leave.
+ * Returns the recipient's tile (gold frame), or null.
  */
-export function markKit(host: HTMLElement, { roomId, recipientId, recipientLabel }: TileMarks) {
+export function markKit(host: HTMLElement, { roomId, recipientId }: TileMarks): Element | null {
   const marks = new Map<Element, Map<Mark, string>>()
   const add = (el: Element, name: Mark, value = '') => {
     if (!marks.has(el)) marks.set(el, new Map())
@@ -45,13 +46,17 @@ export function markKit(host: HTMLElement, { roomId, recipientId, recipientLabel
 
   const prefix = `${roomId}_`
   const tiles = new Set<Element>()
+  let recipientTile: Element | null = null
   for (const stream of Array.from(host.querySelectorAll('[id]'))) {
     const tile = stream.parentElement
     if (!stream.id.startsWith(prefix) || tile === null || tile === host) continue
     tiles.add(tile)
     add(tile, 'data-mp-tile')
     const userId = stream.id.slice(prefix.length).split('_')[0]
-    if (userId === recipientId) add(tile, 'data-mp-recipient', recipientLabel)
+    if (userId === recipientId) {
+      add(tile, 'data-mp-recipient')
+      recipientTile = tile
+    }
   }
 
   const leave = host.querySelector('#ZegoRoomLeaveButton, #ZegoRoomMobileLeaveButton')
@@ -80,11 +85,13 @@ export function markKit(host: HTMLElement, { roomId, recipientId, recipientLabel
     for (const [name, value] of names) if (el.getAttribute(name) !== value) el.setAttribute(name, value)
   }
 
-  if (list === null) return
-  const { width, height } = list.getBoundingClientRect()
-  if (width > 0 && height > 0) {
-    const { cols, rows } = gridFor(tiles.size, width, height)
-    host.style.setProperty('--mp-cols', String(cols))
-    host.style.setProperty('--mp-rows', String(rows))
+  if (list !== null) {
+    const { width, height } = list.getBoundingClientRect()
+    if (width > 0 && height > 0) {
+      const { cols, rows } = gridFor(tiles.size, width, height)
+      host.style.setProperty('--mp-cols', String(cols))
+      host.style.setProperty('--mp-rows', String(rows))
+    }
   }
+  return recipientTile
 }

@@ -226,30 +226,45 @@ function Video({
     }
   }, [groupId, roomToken])
 
-  // Marks the kit's tiles whenever the kit changes them or the area changes size.
-  const recipientLabel = t('room.recipientTab')
+  // Marks the kit's tiles whenever the kit changes them or the area changes
+  // size, and places the recipient's crown on top of their tile. The crown is
+  // ours, drawn above the kit, so the kit can't clip it.
+  const wrapper = useRef<HTMLDivElement>(null)
+  const [crown, setCrown] = useState<{ x: number; y: number } | null>(null)
   useEffect(() => {
     const host = container.current
-    if (host === null || roomId === null) return
+    const box = wrapper.current
+    if (host === null || box === null || roomId === null) return
     let frame = 0
+    const place = () => {
+      const tile = markKit(host, { roomId, recipientId })
+      if (tile === null) return setCrown(null)
+      const t = tile.getBoundingClientRect()
+      const b = box.getBoundingClientRect()
+      const next = { x: Math.round(t.left + t.width / 2 - b.left), y: Math.round(t.top - b.top) }
+      setCrown((now) => (now !== null && now.x === next.x && now.y === next.y ? now : next))
+    }
     const update = () => {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => markKit(host, { roomId, recipientId, recipientLabel }))
+      frame = requestAnimationFrame(place)
     }
     update()
     const changes = new MutationObserver(update)
     changes.observe(host, { childList: true, subtree: true })
     const sizes = new ResizeObserver(update)
     sizes.observe(host)
+    window.addEventListener('resize', update)
     return () => {
       cancelAnimationFrame(frame)
       changes.disconnect()
       sizes.disconnect()
+      window.removeEventListener('resize', update)
+      setCrown(null)
     }
-  }, [roomId, recipientId, recipientLabel])
+  }, [roomId, recipientId])
 
   return (
-    <div className="relative flex min-h-0 w-full flex-1 flex-col items-center">
+    <div ref={wrapper} className="relative flex min-h-0 w-full flex-1 flex-col items-center">
       {state !== 'live' && (
         <div className="flex w-full flex-col items-center gap-2 lg:min-h-0 lg:flex-1">
           {fallback}
@@ -262,11 +277,19 @@ function Video({
           room-video keeps everything from the kit inside the video area: its
           fixed-position toolbar and pop-ups, and the layers it puts on the
           page body (moved into the layers box). isolation keeps them all below
-          the spotlight. */}
-      <div className={`room-video absolute inset-0 isolate overflow-hidden rounded-2xl lg:rounded-3xl ${state === 'live' ? '' : 'invisible'}`}>
+          the spotlight. The space above it is room for the recipient's crown. */}
+      <div className={`room-video absolute inset-x-0 top-5 bottom-0 isolate lg:top-9 overflow-hidden rounded-2xl lg:rounded-3xl ${state === 'live' ? '' : 'invisible'}`}>
         <div ref={container} className="absolute inset-0" />
         <div ref={layers} className="pointer-events-none absolute inset-0 z-10 [&>*]:pointer-events-auto" />
       </div>
+      {state === 'live' && crown !== null && (
+        <span
+          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[62%]"
+          style={{ left: crown.x, top: crown.y }}
+        >
+          <CrownIcon className="block h-8 lg:h-14" />
+        </span>
+      )}
       {state === 'live' && soundPrompt !== null && (
         // The tap itself unlocks sound: the kit's resume runs inside it.
         <button
