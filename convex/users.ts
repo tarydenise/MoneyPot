@@ -1,7 +1,8 @@
 import { getAuthUserId } from '@convex-dev/auth/server'
 import { v } from 'convex/values'
-import { query } from './_generated/server'
+import { mutation, query } from './_generated/server'
 import { getClockSettings } from './lib/clock'
+import { requireUser } from './lib/currentUser'
 import { isFrozen } from './lib/debts'
 
 /** The logged-in user's name, wallet, whether they're Frozen, and the demo clock. No one else sees these. */
@@ -14,6 +15,7 @@ export const me = query({
       isAdmin: v.boolean(),
       walletCents: v.number(),
       isFrozen: v.boolean(),
+      tourPending: v.boolean(),
       clock: v.object({
         offsetMs: v.number(),
         deadlineMinuteOfDay: v.number(),
@@ -36,11 +38,28 @@ export const me = query({
       isAdmin: user.isAdmin === true,
       walletCents: wallet?.balanceCents ?? 0,
       isFrozen: await isFrozen(ctx, userId),
+      tourPending: user.tourPending === true,
       clock: {
         offsetMs: clock.offsetMs,
         deadlineMinuteOfDay: clock.deadlineMinuteOfDay,
         tAt: clock.tAt,
       },
     }
+  },
+})
+
+/**
+ * SR3 (Onboarding Tour): the dashboard calls this when it sees a pending tour.
+ * It clears the flag and says whether it was still set, so the tour launches
+ * once, even with two tabs open.
+ */
+export const claimTour = mutation({
+  args: {},
+  returns: v.boolean(),
+  handler: async (ctx) => {
+    const user = await requireUser(ctx)
+    if (user.tourPending !== true) return false
+    await ctx.db.patch('users', user._id, { tourPending: undefined })
+    return true
   },
 })

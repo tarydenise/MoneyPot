@@ -1,13 +1,15 @@
 import { useAuthActions } from '@convex-dev/auth/react'
 import { useQuery } from 'convex/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { api } from '../../convex/_generated/api'
 import { ClockProvider } from '../lib/clock'
 import { formatMoney } from '../lib/format'
+import { forgetTourStep } from '../lib/tour'
 import Avatar from './Avatar'
 import Button from './Button'
+import HelpMenu from './HelpMenu'
 import { PotLogo } from './Icons'
 import NotificationBell from './NotificationBell'
 import Popover from './Popover'
@@ -24,6 +26,11 @@ export default function AppLayout() {
   const { signOut } = useAuthActions()
   const me = useQuery(api.users.me)
   const [accountOpen, setAccountOpen] = useState(false)
+  const { pathname } = useLocation()
+  // A tour left open on the dashboard isn't resumed after going elsewhere.
+  useEffect(() => {
+    if (pathname !== '/dashboard') forgetTourStep()
+  }, [pathname])
 
   return (
     <ClockProvider offsetMs={me?.clock.offsetMs}>
@@ -53,6 +60,7 @@ export default function AppLayout() {
                   <span className="sr-only">{t('dashboard.wallet')} </span>
                   {formatMoney(me.walletCents)}
                 </span>
+                <HelpMenu />
                 <NotificationBell />
                 <Popover
                   open={accountOpen}
@@ -71,7 +79,10 @@ export default function AppLayout() {
                   <Link to="/transactions" onClick={() => setAccountOpen(false)} className="mb-3 block font-semibold hover:underline md:hidden">
                     {t('nav.history')}
                   </Link>
-                  <Button className="w-full" onClick={() => void signOut()}>
+                  <Button className="w-full" onClick={() => {
+                      forgetTourStep()
+                      void signOut()
+                    }}>
                     {t('nav.logOut')}
                   </Button>
                 </Popover>

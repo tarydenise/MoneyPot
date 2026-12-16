@@ -112,3 +112,17 @@ export const ShieldIcon = ({ className }: { className?: string }) => (
     <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6Z" />
   </LineIcon>
 )
+
+export const HelpIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01" />
+  </LineIcon>
+)
+
+export const CompassIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3Z" />
+  </LineIcon>
+)

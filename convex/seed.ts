@@ -94,6 +94,7 @@ export const reseed = internalMutation({
       seedKey: 'ava',
       language: undefined,
       pictureId: undefined,
+      tourPending: undefined,
       stripeCustomerId: args.ava.stripeCustomerId,
     })
     await ctx.db.patch('users', args.ben.userId, {
@@ -102,6 +103,7 @@ export const reseed = internalMutation({
       seedKey: 'ben',
       language: undefined,
       pictureId: undefined,
+      tourPending: undefined,
       stripeCustomerId: args.ben.stripeCustomerId,
     })
     for (const person of [args.ava, args.ben]) {

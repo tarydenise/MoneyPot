@@ -3,6 +3,7 @@ import { convexAuth } from '@convex-dev/auth/server'
 import { ConvexError } from 'convex/values'
 import type { DataModel, Id } from './_generated/dataModel'
 import type { MutationCtx } from './_generated/server'
+import { onUserCreatedOrUpdated } from './lib/accounts'
 
 export const NAME_MAX_LENGTH = 50
 
@@ -21,19 +22,13 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     }),
   ],
   callbacks: {
-    // Every new account gets a $0 wallet.
+    // A new account gets a $0 wallet and a pending Onboarding Tour.
     async afterUserCreatedOrUpdated(ctx, { userId, existingUserId }) {
-      if (existingUserId !== null) return
       // Convex Auth types ctx loosely; it is this app's mutation context.
-      const db = (ctx as unknown as MutationCtx).db
-      const id = userId as Id<'users'>
-      const wallet = await db
-        .query('wallets')
-        .withIndex('by_user', (q) => q.eq('userId', id))
-        .first()
-      if (wallet === null) {
-        await db.insert('wallets', { userId: id, balanceCents: 0 })
-      }
+      await onUserCreatedOrUpdated((ctx as unknown as MutationCtx).db, {
+        userId: userId as Id<'users'>,
+        existingUserId: existingUserId as Id<'users'> | null,
+      })
     },
   },
 })

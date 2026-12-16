@@ -122,7 +122,9 @@
     "dashboard": "Dashboard",
     "logOut": "Log out",
     "account": "Your account",
-    "history": "Transaction history"
+    "history": "Transaction history",
+    "help": "Help",
+    "takeTour": "Take the Tour"
   },
   "frequency": {
     "weekly": "Weekly",
@@ -400,5 +402,24 @@
     "date": "Date",
     "newBalance": "New wallet balance",
     "done": "Done"
+  },
+  "tour": {
+    "skip": "Skip tour",
+    "back": "Back",
+    "next": "Next",
+    "done": "Done",
+    "progress": "Step {{step}} of {{total}}",
+    "createTitle": "Create group",
+    "createText": "Start a group and invite people with a code.",
+    "joinTitle": "Join group",
+    "joinText": "Enter an invite code. Joining takes a security deposit of one contribution.",
+    "unpaidTitle": "Unpaid contributions",
+    "unpaidText": "Your contributions due this round show here. Pay each one before the payout deadline.",
+    "debtsTitle": "Debts",
+    "debtsText": "Missed contributions your security deposit can't cover show here. Your account stays Frozen until you repay them.",
+    "withdrawTitle": "Withdraw",
+    "withdrawText": "Move money from your wallet to your linked test bank account.",
+    "helpTitle": "Help",
+    "helpText": "Replay this tour any time from here."
   }
 }

@@ -1,8 +1,8 @@
 import { useMutation, useQuery } from 'convex/react'
 import type { FunctionReturnType } from 'convex/server'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { api } from '../../convex/_generated/api'
 import { GROUP_LIMIT } from '../../convex/lib/groupRules'
 import Avatar from '../components/Avatar'
@@ -16,6 +16,7 @@ import { CheckIcon, LockIcon, PotOutline } from '../components/Icons'
 import Notice from '../components/Notice'
 import { OrganizerTag, StatusChip } from '../components/Tags'
 import { useNow } from '../lib/clock'
+import { savedTourStep, startTour, type Tour } from '../lib/tour'
 import { errorKey } from '../lib/errors'
 import { formatDateTime, formatDay, formatDollars, formatMoney, formatPayoutTime } from '../lib/format'
 
@@ -24,6 +25,10 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const me = useQuery(api.users.me)
   const mine = useQuery(api.groups.listMine)
+  // The tour waits for every panel it points at.
+  const invites = useQuery(api.invites.listMine)
+  const debts = useQuery(api.debts.listMine)
+  useOnboardingTour(me !== undefined && me !== null && mine !== undefined && invites !== undefined && debts !== undefined, me?.tourPending === true)
   if (!me || mine === undefined) return <p>{t('app.loading')}</p>
   const atLimit = mine.openCount >= GROUP_LIMIT
 
@@ -48,6 +53,7 @@ export default function Dashboard() {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <Button
+                  data-tour="withdraw"
                   variant={me.isFrozen ? 'locked' : 'main'}
                   disabled={me.isFrozen}
                   className="px-7 py-2.5 text-lg"
@@ -65,7 +71,7 @@ export default function Dashboard() {
           </section>
 
           <div className="grid gap-5 md:grid-cols-[1fr_1.6fr]">
-            <Card>
+            <Card tour="create">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-xl font-bold">{t('dashboard.createGroup')}</h2>
                 <Button
@@ -117,6 +123,57 @@ export default function Dashboard() {
   )
 }
 
+/**
+ * SR3 (Onboarding Tour) launches here, once every panel has loaded: once after
+ * sign-up (the server clears the flag as it opens), from "Take the Tour" in the
+ * help menu, or at the saved step after a refresh.
+ */
+function useOnboardingTour(ready: boolean, pending: boolean) {
+  const { t } = useTranslation()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const claimTour = useMutation(api.users.claimTour)
+  const tour = useRef<Tour | null>(null)
+  const claiming = useRef(false)
+  const mounted = useRef(false)
+  const requested = (location.state as { tour?: boolean } | null)?.tour === true
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      tour.current?.leave()
+      tour.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!ready) return
+    const open = (at: number) => {
+      if (tour.current?.isActive()) return
+      tour.current = startTour(t, at)
+    }
+    if (requested) {
+      // Clear the request so a refresh doesn't relaunch from step 1.
+      void navigate('.', { replace: true, state: null })
+      tour.current?.leave()
+      tour.current = null
+      open(0)
+      return
+    }
+    const saved = savedTourStep()
+    if (saved !== null) return open(saved)
+    if (pending && !claiming.current) {
+      claiming.current = true
+      claimTour()
+        .then((launch) => {
+          if (launch && mounted.current) open(0)
+        })
+        .catch(() => {})
+    }
+  }, [ready, pending, requested, t, navigate, claimTour])
+}
+
 function FrozenNote() {
   const { t } = useTranslation()
   return <p className="mt-2 text-sm text-error">{t('frozen.unavailable')}</p>
@@ -145,7 +202,7 @@ function JoinGroup({ frozen }: { frozen: boolean }) {
   }
 
   return (
-    <Card>
+    <Card tour="join">
       <form onSubmit={onSubmit} className="flex flex-wrap items-center gap-3">
         <label htmlFor="invite-code" className="font-display text-xl font-bold">
           {t('dashboard.joinGroup')}
@@ -232,7 +289,7 @@ function UnpaidContributions({ groups }: { groups: GroupSummary[] }) {
     )
     .sort((a, b) => a.dueAt - b.dueAt)
   return (
-    <Card>
+    <Card tour="unpaid">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-bold">{t('dashboard.unpaid')}</h2>
         {unpaid.length > 0 && <span className="rounded-full bg-gold/30 px-3 py-0.5 font-semibold">{unpaid.length}</span>}

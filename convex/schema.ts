@@ -106,6 +106,8 @@ export default defineSchema({
     pictureId: v.optional(v.id('_storage')),
     language: v.optional(v.string()),
     stripeCustomerId: v.optional(v.string()),
+    // SR3: set at sign-up, cleared when the Onboarding Tour opens.
+    tourPending: v.optional(v.boolean()),
     // Set only by the seed. Ava is the only admin (she sees the Demo menu).
     isAdmin: v.optional(v.boolean()),
     seedKey: v.optional(seedKey),

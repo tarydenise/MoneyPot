@@ -16,7 +16,7 @@ export default function Debts() {
   if (debts === undefined) return null
   if (debts.length === 0) {
     return (
-      <Card>
+      <Card tour="debts">
         <h2 className="text-xl font-bold">{t('debt.title')}</h2>
         <div className="flex flex-col items-center px-2 py-4 text-center">
           <span className="flex size-16 items-center justify-center rounded-full bg-paid-soft text-paid">
@@ -30,7 +30,7 @@ export default function Debts() {
   }
   const totalCents = debts.reduce((sum, debt) => sum + debt.owedCents, 0)
   return (
-    <section className="min-w-0 rounded-3xl border-2 border-error/40 bg-white p-5">
+    <section data-tour="debts" className="min-w-0 rounded-3xl border-2 border-error/40 bg-white p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 className="text-xl font-bold">{t('debt.title')}</h2>
         <span className="font-semibold text-error">{t('debt.total', { amount: formatMoney(totalCents) })}</span>

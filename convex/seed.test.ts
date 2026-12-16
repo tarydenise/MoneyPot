@@ -145,6 +145,21 @@ describe('seed accounts', () => {
     for (const account of accounts) expect(account.secret).not.toContain('moneypot')
   })
 
+  test('SR3 (Onboarding Tour): no seeded account has a pending tour, after the first seed or a Reset Demo', async () => {
+    const t = await firstSeed()
+    const nonePending = async () => {
+      const users = Object.values(await seededUsers(t))
+      for (const user of users) expect(user.tourPending).toBeUndefined()
+    }
+    await nonePending()
+    const { ava } = await seededUsers(t)
+    // Even if a pending tour were left on Ava, a reset clears it.
+    await t.run(async (ctx) => ctx.db.patch('users', ava._id, { tourPending: true }))
+    const { as } = await loggedIn(t, ava._id)
+    await as.action(api.demoActions.resetDemo, { minutes: 30 })
+    await nonePending()
+  })
+
   test('Ava and Ben each have exactly one saved card, the 0077 card; Casey has none', async () => {
     const t = await firstSeed()
     const { ava, ben, casey } = await seededUsers(t)

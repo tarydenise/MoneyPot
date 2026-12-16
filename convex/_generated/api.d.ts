@@ -20,6 +20,7 @@ import type * as events from "../events.js";
 import type * as groups from "../groups.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
+import type * as lib_accounts from "../lib/accounts.js";
 import type * as lib_autopay from "../lib/autopay.js";
 import type * as lib_cardPayments from "../lib/cardPayments.js";
 import type * as lib_clock from "../lib/clock.js";
@@ -70,6 +71,7 @@ declare const fullApi: ApiFromModules<{
   groups: typeof groups;
   http: typeof http;
   invites: typeof invites;
+  "lib/accounts": typeof lib_accounts;
   "lib/autopay": typeof lib_autopay;
   "lib/cardPayments": typeof lib_cardPayments;
   "lib/clock": typeof lib_clock;
