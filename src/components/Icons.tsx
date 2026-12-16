@@ -81,6 +81,12 @@ export const FrozenIcon = ({ className }: { className?: string }) => (
   </LineIcon>
 )
 
+export const BankIcon = ({ className }: { className?: string }) => (
+  <LineIcon className={className}>
+    <path d="M3 10h18L12 4ZM5 10v8m4.5-8v8m5-8v8M19 10v8M3 20h18" />
+  </LineIcon>
+)
+
 export const LockIcon = ({ className }: { className?: string }) => (
   <LineIcon className={className}>
     <rect x="5" y="11" width="14" height="9" rx="2" />

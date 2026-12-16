@@ -1,12 +1,13 @@
 import { getAuthUserId } from '@convex-dev/auth/server'
 import { v } from 'convex/values'
 import { query } from './_generated/server'
-import { moneyEntryKind, moneySide } from './schema'
+import { moneyEntryKind, moneySide, withdrawalStatus } from './schema'
 
 /**
  * The caller's transaction history, newest first: their own money entries
  * only. Money into their wallet is incoming, with the wallet as its source.
  * Money they paid shows what it was paid from: card, wallet or security deposit.
+ * A withdrawal carries its status, read from its transfer record.
  */
 export const listMine = query({
   args: {},
@@ -19,6 +20,7 @@ export const listMine = query({
       source: moneySide,
       groupName: v.union(v.string(), v.null()),
       at: v.number(),
+      withdrawalStatus: v.optional(withdrawalStatus),
     }),
   ),
   handler: async (ctx) => {
@@ -40,6 +42,7 @@ export const listMine = query({
     for (const entry of entries) {
       const incoming = entry.toKind === 'wallet' && entry.toUserId === userId
       const group = entry.groupId && (await ctx.db.get('groups', entry.groupId))
+      const transfer = entry.kind === 'withdrawal' && entry.transferId && (await ctx.db.get('transfers', entry.transferId))
       result.push({
         id: entry._id,
         kind: entry.kind,
@@ -48,6 +51,7 @@ export const listMine = query({
         source: incoming ? entry.toKind : entry.fromKind,
         groupName: group ? group.name : null,
         at: entry.at,
+        ...(transfer ? { withdrawalStatus: transfer.status } : {}),
       })
     }
     return result

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../convex/_generated/api'
 import BackLink from '../components/BackLink'
 import Card from '../components/Card'
+import Changing from '../components/Changing'
 import { formatDateTime, formatMoney } from '../lib/format'
 
 type Transaction = FunctionReturnType<typeof api.transactions.listMine>[number]
@@ -43,8 +44,15 @@ export default function TransactionHistory() {
               <tbody className="divide-y divide-aqua">
                 {transactions.map((item) => (
                   <tr key={item.id}>
-                    <td className="py-3 pr-4 font-semibold">{t(`money.${item.kind}`)}</td>
-                    <td className="max-w-60 pr-4 break-words">{item.groupName ?? '—'}</td>
+                    <td className="py-3 pr-4">
+                      <span className="flex flex-wrap items-center gap-2 font-semibold">
+                        {t(`money.${item.kind}`)}
+                        <WithdrawalStatus item={item} />
+                      </span>
+                    </td>
+                    <td className="max-w-60 pr-4 break-words">
+                      {item.groupName ?? (item.kind === 'withdrawal' ? t('transactions.toBank') : '—')}
+                    </td>
                     <td className="pr-4 whitespace-nowrap">{formatDateTime(item.at)}</td>
                     <td className="pr-4">{t(`transactions.sources.${item.source}`)}</td>
                     <td className="text-right">
@@ -60,12 +68,19 @@ export default function TransactionHistory() {
                   <div className="min-w-0">
                     <p className="font-semibold">{t(`money.${item.kind}`)}</p>
                     <p className="text-sm break-words text-muted">
-                      {[t(`transactions.sources.${item.source}`), item.groupName, formatDateTime(item.at)]
+                      {[
+                        t(`transactions.sources.${item.source}`),
+                        item.kind === 'withdrawal' ? t('transactions.toBank') : item.groupName,
+                        formatDateTime(item.at),
+                      ]
                         .filter((part) => part !== null)
                         .join(' · ')}
                     </p>
                   </div>
-                  <Amount item={item} />
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Amount item={item} />
+                    <WithdrawalStatus item={item} />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -81,6 +96,23 @@ function Amount({ item }: { item: Transaction }) {
     <span className={`font-semibold whitespace-nowrap ${item.incoming ? 'text-paid' : ''}`}>
       {item.incoming ? '+' : '−'}
       {formatMoney(item.amountCents)}
+    </span>
+  )
+}
+
+const STATUS_STYLES = {
+  pending: 'bg-chip text-chip-text',
+  complete: 'bg-paid-soft text-paid',
+  refused: 'bg-error-soft text-error',
+}
+
+/** Pending, then Complete or Refused, on a withdrawal only. */
+function WithdrawalStatus({ item }: { item: Transaction }) {
+  const { t } = useTranslation()
+  if (item.withdrawalStatus === undefined) return null
+  return (
+    <span className={`rounded-full px-3 py-0.5 text-sm font-semibold ${STATUS_STYLES[item.withdrawalStatus]}`}>
+      <Changing value={t(`transactions.status.${item.withdrawalStatus}`)} />
     </span>
   )
 }

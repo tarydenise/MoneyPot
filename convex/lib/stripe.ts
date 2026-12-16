@@ -98,3 +98,40 @@ export async function savedCardOf(stripe: Stripe, paymentIntentId: string): Prom
   if (!ownerId || ownerId !== customerId) return undefined
   return { stripePaymentMethodId: method.id, brand: method.card.brand, last4: method.card.last4 }
 }
+
+/**
+ * Sends a withdrawal to the shared connected account. The idempotency key is
+ * the withdrawal's own ID, so trying again never sends twice: Stripe returns
+ * the transfer it already made.
+ */
+export async function sendTransfer(
+  stripe: Stripe,
+  withdrawal: { transferId: string; userId: string; amountCents: number },
+): Promise<string> {
+  const destination = process.env.STRIPE_CONNECTED_ACCOUNT_ID
+  if (!destination) throw new Error('STRIPE_CONNECTED_ACCOUNT_ID is not set on this Convex deployment')
+  const transfer = await stripe.transfers.create(
+    {
+      amount: withdrawal.amountCents,
+      currency: 'usd',
+      destination,
+      description: 'MoneyPot withdrawal',
+      metadata: { userId: withdrawal.userId, transferId: withdrawal.transferId },
+    },
+    { idempotencyKey: withdrawal.transferId },
+  )
+  return transfer.id
+}
+
+/**
+ * True when Stripe clearly said no, so nothing was sent. A connection error,
+ * a Stripe server error, a rate limit or an idempotency conflict (another try
+ * still running) isn't a clear answer.
+ */
+export function isRefusal(error: unknown): boolean {
+  const { statusCode, code, rawType } = (error ?? {}) as { statusCode?: unknown; code?: unknown; rawType?: unknown }
+  if (typeof statusCode !== 'number' || statusCode < 400 || statusCode >= 500) return false
+  // Stripe can send a rate limit as a 400.
+  if (statusCode === 409 || statusCode === 429 || code === 'rate_limit') return false
+  return rawType !== 'idempotency_error'
+}

@@ -52,7 +52,9 @@
     "debtNotFound": "This debt doesn't exist, or it isn't yours.",
     "debtRepaid": "This debt is already repaid.",
     "debtChanged": "The amount you owe just changed. Please try again.",
-    "timeInvalid": "Choose a time after the current MoneyPot time."
+    "timeInvalid": "Choose a time after the current MoneyPot time.",
+    "withdrawalInvalid": "Enter an amount from $0.01 up to your wallet balance.",
+    "withdrawalOverBalance": "That's more than your wallet balance."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
@@ -75,7 +77,8 @@
     "noUnpaid": "Nothing to pay right now.",
     "unpaidLine": "{{amount}} · due {{time}}",
     "pay": "Pay",
-    "payFor": "Pay {{group}}"
+    "payFor": "Pay {{group}}",
+    "withdraw": "Withdraw"
   },
   "groupStatus": {
     "joining": "Joining",
@@ -299,7 +302,35 @@
     "sources": {
       "card": "Card",
       "wallet": "Wallet",
-      "securityDeposit": "Security deposit"
+      "securityDeposit": "Security deposit",
+      "bank": "Bank"
+    },
+    "toBank": "to •••• 6789",
+    "status": {
+      "pending": "Pending",
+      "complete": "Complete",
+      "refused": "Refused"
     }
+  },
+  "withdraw": {
+    "title": "Withdraw",
+    "amount": "Amount",
+    "limit": "Wallet balance {{balance}} · withdraw up to {{balance}}",
+    "upTo": "You can withdraw up to {{amount}}.",
+    "range": "Enter an amount from $0.01 to {{amount}}.",
+    "to": "To",
+    "bank": "Linked test bank account",
+    "bankDigits": "•••• 6789",
+    "button": "Withdraw {{amount}}",
+    "buttonEmpty": "Withdraw",
+    "sending": "Sending…",
+    "slow": "Your withdrawal is still being sent. You can leave this page. Your transaction history shows when it's complete.",
+    "refused": "We couldn't send your withdrawal. The money is back in your wallet.",
+    "complete": "Withdrawal complete",
+    "receiptTo": "To",
+    "confirmationId": "Confirmation ID",
+    "date": "Date",
+    "newBalance": "New wallet balance",
+    "done": "Done"
   }
 }

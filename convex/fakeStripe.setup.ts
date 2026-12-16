@@ -12,7 +12,17 @@ type Payment = {
   allowed_payment_method_types?: string[]
 }
 
+type TransferParams = {
+  amount: number
+  currency: string
+  destination: string
+  description?: string
+  metadata: Record<string, string>
+}
+type Transfer = TransferParams & { id: string }
+
 export const WEBHOOK_SECRET = 'whsec_test'
+export const CONNECTED_ACCOUNT = 'acct_shared_test'
 const { default: RealStripe } = await vi.importActual<typeof import('stripe')>('stripe')
 const real = new RealStripe('sk_test_fake')
 
@@ -24,6 +34,13 @@ export const stripeState = {
   beforeCancel: undefined as undefined | ((id: string) => void),
   // Runs while a new payment is being made at Stripe.
   duringCreate: undefined as undefined | (() => Promise<unknown>),
+  // Transfers made at Stripe, by idempotency key.
+  transfers: new Map<string, Transfer>(),
+  // Every call to transfers.create, answered or not.
+  transferCalls: 0,
+  // The answer to the next calls. noAnswer: nothing is made and no answer
+  // comes back. lostAnswer: the transfer is made, but its answer is lost.
+  transferAnswer: 'ok' as 'ok' | 'refuse' | 'noAnswer' | 'lostAnswer',
 }
 
 export function resetStripe() {
@@ -32,12 +49,36 @@ export function resetStripe() {
   stripeState.nextId = 1
   stripeState.beforeCancel = undefined
   stripeState.duringCreate = undefined
+  stripeState.transfers.clear()
+  stripeState.transferCalls = 0
+  stripeState.transferAnswer = 'ok'
+  vi.stubEnv('STRIPE_CONNECTED_ACCOUNT_ID', CONNECTED_ACCOUNT)
   vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fake')
   vi.stubEnv('STRIPE_WEBHOOK_SECRET', WEBHOOK_SECRET)
 }
 
 export class FakeStripe {
   webhooks = real.webhooks
+  transfers = {
+    create: async (params: TransferParams, options: { idempotencyKey: string }) => {
+      stripeState.transferCalls++
+      if (stripeState.transferAnswer === 'noAnswer') {
+        throw new RealStripe.errors.StripeConnectionError({ message: 'An error occurred with our connection to Stripe.' })
+      }
+      if (stripeState.transferAnswer === 'refuse') {
+        throw new RealStripe.errors.StripeInvalidRequestError({ message: 'No such destination', statusCode: 400 })
+      }
+      // The same key gets the same transfer back, as at Stripe.
+      const existing = stripeState.transfers.get(options.idempotencyKey)
+      if (existing) return { ...existing }
+      const transfer = { id: `tr_${stripeState.nextId++}`, ...params }
+      stripeState.transfers.set(options.idempotencyKey, transfer)
+      if (stripeState.transferAnswer === 'lostAnswer') {
+        throw new RealStripe.errors.StripeConnectionError({ message: 'An error occurred with our connection to Stripe.' })
+      }
+      return { ...transfer }
+    },
+  }
   customers = {
     retrieve: async (id: string) => ({ id }),
     create: async () => {

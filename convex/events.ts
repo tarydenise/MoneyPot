@@ -4,6 +4,7 @@ import { getNow } from './lib/clock'
 import { runEventsUpTo } from './lib/events'
 import { closeStaleCardPayments } from './lib/groups'
 import { scheduleNextEvent } from './lib/schedule'
+import { retryPendingWithdrawals } from './lib/withdrawals'
 
 /**
  * The scheduled job: runs what's due, then waits for the next event. The card
@@ -21,8 +22,8 @@ export const runJob = internalMutation({
 
 /**
  * Every minute (crons.ts): runs anything overdue, puts the job back if it's
- * missing, starts a failed card check again, and closes card payments an
- * earlier try couldn't.
+ * missing, starts a failed card check again, closes card payments an earlier
+ * try couldn't, and sends again each withdrawal still waiting for Stripe.
  */
 export const safetyCheck = internalMutation({
   args: {},
@@ -31,6 +32,7 @@ export const safetyCheck = internalMutation({
     await runEventsUpTo(ctx, await getNow(ctx))
     await scheduleNextEvent(ctx)
     await closeStaleCardPayments(ctx)
+    await retryPendingWithdrawals(ctx)
     return null
   },
 })

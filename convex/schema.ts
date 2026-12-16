@@ -61,6 +61,7 @@ export const cardPaymentOutcome = v.union(
   v.literal('paid'),
   v.literal('repaid'),
 )
+export const withdrawalStatus = v.union(v.literal('pending'), v.literal('complete'), v.literal('refused'))
 export const seedKey = v.union(v.literal('ava'), v.literal('ben'), v.literal('casey'))
 
 // Money entry labels (build spec section 6), plus the seed-only Starting balance.
@@ -235,10 +236,18 @@ export default defineSchema({
     userId: v.id('users'),
     stripeTransferId: v.optional(v.string()),
     amountCents: v.number(),
-    status: v.union(v.literal('pending'), v.literal('complete'), v.literal('refused')),
-    moneyEntryId: v.id('moneyEntries'),
+    status: withdrawalStatus,
+    // Written in the same mutation as the transfer, just after it.
+    moneyEntryId: v.optional(v.id('moneyEntries')),
+    // The wallet right after the withdrawal, for the receipt.
+    walletAfterCents: v.number(),
     createdAt: v.number(),
-  }).index('by_user', ['userId']),
+    // While Pending: when the safety check may try again. Real server time,
+    // like scheduledJob.runAt, not MoneyPot time.
+    nextTryAt: v.number(),
+  })
+    .index('by_user', ['userId'])
+    .index('by_status_nextTryAt', ['status', 'nextTryAt']),
 
   wallets: defineTable({
     userId: v.id('users'),

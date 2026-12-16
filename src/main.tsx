@@ -18,6 +18,7 @@ import PayContribution from './pages/PayContribution'
 import RepayDebt from './pages/RepayDebt'
 import SignUp from './pages/SignUp'
 import TransactionHistory from './pages/TransactionHistory'
+import Withdraw from './pages/Withdraw'
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string)
 
@@ -37,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/contributions/:contributionId/pay" element={<PayContribution />} />
             <Route path="/debts/:debtId/repay" element={<RepayDebt />} />
             <Route path="/transactions" element={<TransactionHistory />} />
+            <Route path="/withdraw" element={<Withdraw />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

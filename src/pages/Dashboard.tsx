@@ -46,10 +46,22 @@ export default function Dashboard() {
                   {formatMoney(me.walletCents)}
                 </p>
               </div>
-              <Button className="text-white hover:bg-white/10" onClick={() => void navigate('/transactions')}>
-                {t('nav.history')}
-              </Button>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant={me.isFrozen ? 'locked' : 'main'}
+                  disabled={me.isFrozen}
+                  className="px-7 py-2.5 text-lg"
+                  onClick={() => void navigate('/withdraw')}
+                >
+                  {me.isFrozen && <LockIcon className="size-4" />}
+                  {t('dashboard.withdraw')}
+                </Button>
+                <Button className="px-7 py-2.5 text-lg text-white hover:bg-white/10" onClick={() => void navigate('/transactions')}>
+                  {t('nav.history')}
+                </Button>
+              </div>
             </div>
+            {me.isFrozen && <p className="relative mt-3 text-sm text-white/85">{t('frozen.unavailable')}</p>}
           </section>
 
           <div className="grid gap-5 md:grid-cols-[1fr_1.6fr]">

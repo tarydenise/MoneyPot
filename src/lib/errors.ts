@@ -28,6 +28,8 @@ const CODES: Record<string, string> = {
   DEBT_REPAID: 'errors.debtRepaid',
   DEBT_CHANGED: 'errors.debtChanged',
   PAYMENT_FAILED: 'errors.paymentFailed',
+  WITHDRAWAL_INVALID: 'errors.withdrawalInvalid',
+  WITHDRAWAL_OVER_BALANCE: 'errors.withdrawalOverBalance',
 }
 
 /** The translation key for an error from a Convex call. */
