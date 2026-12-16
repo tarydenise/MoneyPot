@@ -37,6 +37,7 @@ import type * as lib_money from "../lib/money.js";
 import type * as lib_notify from "../lib/notify.js";
 import type * as lib_payout from "../lib/payout.js";
 import type * as lib_payoutRequests from "../lib/payoutRequests.js";
+import type * as lib_rooms from "../lib/rooms.js";
 import type * as lib_rounds from "../lib/rounds.js";
 import type * as lib_schedule from "../lib/schedule.js";
 import type * as lib_seedAccounts from "../lib/seedAccounts.js";
@@ -49,6 +50,7 @@ import type * as payments from "../payments.js";
 import type * as paymentsActions from "../paymentsActions.js";
 import type * as payoutRequests from "../payoutRequests.js";
 import type * as payouts from "../payouts.js";
+import type * as rooms from "../rooms.js";
 import type * as seed from "../seed.js";
 import type * as transactions from "../transactions.js";
 import type * as users from "../users.js";
@@ -91,6 +93,7 @@ declare const fullApi: ApiFromModules<{
   "lib/notify": typeof lib_notify;
   "lib/payout": typeof lib_payout;
   "lib/payoutRequests": typeof lib_payoutRequests;
+  "lib/rooms": typeof lib_rooms;
   "lib/rounds": typeof lib_rounds;
   "lib/schedule": typeof lib_schedule;
   "lib/seedAccounts": typeof lib_seedAccounts;
@@ -103,6 +106,7 @@ declare const fullApi: ApiFromModules<{
   paymentsActions: typeof paymentsActions;
   payoutRequests: typeof payoutRequests;
   payouts: typeof payouts;
+  rooms: typeof rooms;
   seed: typeof seed;
   transactions: typeof transactions;
   users: typeof users;
@@ -136,4 +140,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  presence: import("@convex-dev/presence/_generated/component.js").ComponentApi<"presence">;
+};

@@ -3,6 +3,7 @@ import type { Id, TableNames } from './_generated/dataModel'
 import { internalMutation, type MutationCtx } from './_generated/server'
 import { runEventsUpTo } from './lib/events'
 import { makeInviteCode } from './lib/inviteCode'
+import { closeRoom } from './lib/rooms'
 import { openRound } from './lib/rounds'
 import { CASEY_NAME, SEED_ACCOUNTS } from './lib/seedAccounts'
 import { scheduleNextEvent } from './lib/schedule'
@@ -80,6 +81,11 @@ export const reseed = internalMutation({
     const caseyId = await ensureCasey(ctx)
     const seeded = new Set<Id<'users'>>([args.ava.userId, args.ben.userId, caseyId])
 
+    // SR6 (Announcement Room): an open room's joined list lives in the
+    // presence component, so it's cleared with the room.
+    for (const round of await ctx.db.query('rounds').collect()) {
+      if (round.roomClosesAt !== undefined) await closeRoom(ctx, round._id)
+    }
     for (const table of APP_TABLES) {
       for (const doc of await ctx.db.query(table).collect()) {
         await ctx.db.delete(table, doc._id)

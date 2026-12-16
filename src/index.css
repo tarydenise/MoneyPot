@@ -80,11 +80,43 @@ h3 {
 @utility spotlight-coin {
   animation: coin-fall 3.6s linear var(--delay) infinite;
 }
+/* SR6 (Announcement Room): an emoji burst floats up and fades. */
+@keyframes burst-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-2rem) scale(1.15);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-16rem) scale(1);
+  }
+}
+@keyframes burst-fade {
+  from,
+  to {
+    opacity: 0;
+  }
+  20%,
+  70% {
+    opacity: 1;
+  }
+}
+@utility animate-burst {
+  animation: burst-rise 2.4s ease-out forwards;
+}
 @media (prefers-reduced-motion: reduce) {
   .animate-reveal,
   .spotlight-rays,
   .spotlight-coin {
     animation: none;
+  }
+  /* Bursts still show, without moving. */
+  .animate-burst {
+    animation-name: burst-fade;
   }
 }
 

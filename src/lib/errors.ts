@@ -44,6 +44,10 @@ const CODES: Record<string, string> = {
   NOT_REQUESTER: 'errors.notRequester',
   GOAL_TITLE_TOO_LONG: 'errors.goalTitleTooLong',
   GOAL_LOCKED: 'errors.goalLocked',
+  ROOM_CLOSED: 'errors.roomClosed',
+  CHAT_INVALID: 'errors.chatInvalid',
+  BURST_INVALID: 'errors.burstInvalid',
+  BURST_TOO_SOON: 'errors.burstTooSoon',
 }
 
 /** The translation key for an error from a Convex call. */

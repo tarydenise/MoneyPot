@@ -1,11 +1,13 @@
 // Build item 1: the seed matches the SRS Section 4 Demo (Accounts and Seed
 // data) and build spec section 7, and Reset Demo re-seeds it.
+import presenceTest from '@convex-dev/presence/test'
 import { convexTest, type TestConvex } from 'convex-test'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import schema from './schema'
-import { mountainMinuteOfDay } from './lib/time'
+import { presence } from './lib/rooms'
+import { ROOM_MS, mountainMinuteOfDay } from './lib/time'
 
 const modules = import.meta.glob('./**/*.ts')
 
@@ -52,6 +54,7 @@ type T = TestConvex<typeof schema>
 
 async function firstSeed() {
   const t = convexTest(schema, modules)
+  presenceTest.register(t)
   await t.action(internal.demoActions.seedFirstRun, { minutes: 30 })
   return t
 }
@@ -632,5 +635,34 @@ describe('sign-up', () => {
     const t = convexTest(schema, modules)
     await signUpAs(t, name)
     expect(await userNames(t)).toEqual([name])
+  })
+})
+
+describe('SR6 (Announcement Room)', () => {
+  test("Family Savings round 2's room opens 10 minutes before Day 7 at T; Advance Time opens it, and Reset Demo clears it", async () => {
+    const t = await firstSeed()
+    const { ava, ben } = await seededUsers(t)
+    const round2 = async () => (await familySavings(t)).rounds[1]
+    const roomTimes = async () => {
+      const { roomOpensAt, roomClosesAt } = await round2()
+      return [roomOpensAt, roomClosesAt]
+    }
+    expect(await roomTimes()).toEqual([DAY7_AT_T - ROOM_MS, undefined])
+
+    const avaIn = await loggedIn(t, ava._id)
+    const benIn = await loggedIn(t, ben._id)
+    await avaIn.as.mutation(api.demo.advanceTime, { to: DAY7_AT_T - 45_000 })
+    const { _id: openRoundId, groupId } = await round2()
+    await benIn.as.mutation(api.rooms.heartbeat, { groupId, sessionId: 'phone', interval: 10_000 })
+    await benIn.as.mutation(api.rooms.send, { groupId, text: 'Fingers crossed' })
+    expect(await avaIn.as.query(api.rooms.room, { groupId })).toMatchObject({ dueAt: DAY7_AT_T, closesAt: DAY7_AT_T + ROOM_MS })
+    expect(await avaIn.as.query(api.rooms.messages, { groupId })).toHaveLength(2)
+
+    await avaIn.as.action(api.demoActions.resetDemo, { minutes: 30 })
+    expect(await t.run(async (ctx) => ctx.db.query('roomMessages').collect())).toEqual([])
+    expect(await t.run(async (ctx) => presence.listRoom(ctx, openRoundId))).toEqual([])
+    const { notifications } = await t.run(async (ctx) => ({ notifications: await ctx.db.query('notifications').collect() }))
+    expect(notifications.filter((n) => n.kind === 'roomOpened')).toEqual([])
+    expect(await roomTimes()).toEqual([DAY7_AT_T - ROOM_MS, undefined])
   })
 })

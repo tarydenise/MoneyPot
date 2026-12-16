@@ -1,5 +1,6 @@
 import type { FunctionReturnType } from 'convex/server'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import type { api } from '../../convex/_generated/api'
 import { useNow } from '../lib/clock'
 import { formatCountdown, formatMoney } from '../lib/format'
@@ -15,12 +16,22 @@ const COUNTDOWN_MS = 10 * 60_000
  * The payout on the group page: a live countdown in the last 10 minutes, which
  * becomes the announcement. The latest recipient then stays until the next
  * countdown. Only the recipient sees an amount, from their own money entry.
+ * SR6: Join Announcement Room shows only while the room is open, from 10
+ * minutes before the payout deadline to 10 minutes after.
  */
 export default function PayoutBanner({ group }: { group: GroupPage }) {
   const { t } = useTranslation()
   const now = useNow()
   const { nextPayout, lastPayout, myPot } = group
   const left = nextPayout === null || now === null ? null : nextPayout.dueAt - now
+  const join = group.room?.open === true && (
+    <Link
+      to={`/groups/${group.id}/room`}
+      className="mt-4 inline-flex rounded-full border-2 border-teal-dark bg-gold px-5 py-2 font-semibold text-teal-dark hover:brightness-95"
+    >
+      {t('room.join')}
+    </Link>
+  )
 
   if (left !== null && left <= COUNTDOWN_MS) {
     return (
@@ -38,6 +49,7 @@ export default function PayoutBanner({ group }: { group: GroupPage }) {
               {t('payout.announcing')}
             </p>
           )}
+          {join}
         </div>
       </Frame>
     )
@@ -68,6 +80,7 @@ export default function PayoutBanner({ group }: { group: GroupPage }) {
               )}
             </p>
           )}
+          {join}
         </div>
       </div>
     </Frame>

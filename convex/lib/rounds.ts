@@ -3,7 +3,7 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { moveMoney } from './money'
 import { notify } from './notify'
-import { reminderAt } from './time'
+import { reminderAt, roomOpensAt } from './time'
 
 // The contribution rules shared by wallet and card payments.
 
@@ -37,13 +37,16 @@ export async function currentRound(ctx: QueryCtx, groupId: Id<'groups'>) {
     .first()
 }
 
-/** Makes a round the current one: every member's contribution opens as Unpaid, and the reminder is set. */
+/**
+ * Makes a round the current one: every member's contribution opens as Unpaid,
+ * and the reminder and SR6 (Announcement Room) opening are set.
+ */
 export async function openRound(ctx: MutationCtx, roundId: Id<'rounds'>, userIds: Id<'users'>[]) {
   const { groupId, dueAt } = (await ctx.db.get('rounds', roundId))!
   for (const userId of userIds) {
     await ctx.db.insert('contributions', { roundId, groupId, userId, status: 'unpaid', coveredByDeposit: false })
   }
-  await ctx.db.patch('rounds', roundId, { remindAt: reminderAt(dueAt) })
+  await ctx.db.patch('rounds', roundId, { remindAt: reminderAt(dueAt), roomOpensAt: roomOpensAt(dueAt) })
 }
 
 /**

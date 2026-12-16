@@ -44,6 +44,7 @@ export const notificationKind = v.union(
   v.literal('groupCancelled'),
   v.literal('contributionReminder'),
   v.literal('payoutAnnounced'),
+  v.literal('roomOpened'),
 )
 export const cardPaymentStatus = v.union(
   v.literal('open'),
@@ -181,6 +182,10 @@ export default defineSchema({
     // When members still Unpaid are reminded. Set while the round is the
     // current one, and cleared once the reminder is sent.
     remindAt: v.optional(v.number()),
+    // SR6 (Announcement Room). Set while the room waits to open (cleared when
+    // it opens), then while it's open (cleared when it closes).
+    roomOpensAt: v.optional(v.number()),
+    roomClosesAt: v.optional(v.number()),
     processedAt: v.optional(v.number()),
     recipientId: v.optional(v.id('users')),
     potCents: v.optional(v.number()),
@@ -188,7 +193,9 @@ export default defineSchema({
   })
     .index('by_group_number', ['groupId', 'number'])
     .index('by_processedAt_dueAt', ['processedAt', 'dueAt'])
-    .index('by_remindAt', ['remindAt']),
+    .index('by_remindAt', ['remindAt'])
+    .index('by_roomOpensAt', ['roomOpensAt'])
+    .index('by_roomClosesAt', ['roomClosesAt']),
 
   // Made when a round becomes the current round.
   contributions: defineTable({
@@ -350,15 +357,18 @@ export default defineSchema({
     .index('by_user', ['userId', 'at'])
     .index('by_user_readAt', ['userId', 'readAt']),
 
-  // Announcement Room chat and emoji bursts. Deleted when the room closes.
+  // SR6 (Announcement Room): chat, emoji bursts and "joined" lines. Deleted
+  // when the room closes. A joined line has no text.
   roomMessages: defineTable({
     groupId: v.id('groups'),
     roundId: v.id('rounds'),
     userId: v.id('users'),
-    kind: v.union(v.literal('chat'), v.literal('emoji')),
+    kind: v.union(v.literal('chat'), v.literal('emoji'), v.literal('joined')),
     text: v.string(),
     at: v.number(),
-  }).index('by_round', ['roundId', 'at']),
+  })
+    .index('by_round', ['roundId', 'at'])
+    .index('by_round_user_kind', ['roundId', 'userId', 'kind', 'at']),
 
   // Stripe webhook event IDs already processed, so duplicates are ignored.
   stripeEvents: defineTable({

@@ -2,6 +2,7 @@ import type { MutationCtx } from '../_generated/server'
 import { cardAutopayDue } from './autopay'
 import { cancelGroup } from './groups'
 import { openCardContributions, runPayoutDeadline } from './payout'
+import { closeRoom, openRoom } from './rooms'
 import { sendReminders } from './rounds'
 import { nextEvent, startCardCheck } from './schedule'
 
@@ -28,7 +29,9 @@ export async function runEventsUpTo(ctx: MutationCtx, until: number, cardsChecke
       return
     }
     if (event.kind === 'autoCancel') await cancelGroup(ctx, event.groupId, event.at)
-    else await sendReminders(ctx, event.roundId, event.at)
+    else if (event.kind === 'reminder') await sendReminders(ctx, event.roundId, event.at)
+    else if (event.kind === 'roomOpen') await openRoom(ctx, event.roundId, event.at)
+    else await closeRoom(ctx, event.roundId)
   }
 }
 

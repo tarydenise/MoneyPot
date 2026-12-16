@@ -3,14 +3,16 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import { getClockSettings } from './clock'
 
-// MoneyPot's one scheduled job waits for the next due event. Room times join
-// this list with SR6 (Announcement Room).
+// MoneyPot's one scheduled job waits for the next due event.
 
 export type DueEvent =
   // Every round not yet processed that's due at this moment, in any group.
   | { kind: 'payoutDeadline'; at: number }
   | { kind: 'autoCancel'; at: number; groupId: Id<'groups'> }
   | { kind: 'reminder'; at: number; roundId: Id<'rounds'> }
+  // SR6 (Announcement Room)
+  | { kind: 'roomOpen'; at: number; roundId: Id<'rounds'> }
+  | { kind: 'roomClose'; at: number; roundId: Id<'rounds'> }
 
 /**
  * The earliest event that hasn't happened yet, in MoneyPot time. At the same
@@ -30,10 +32,21 @@ export async function nextEvent(ctx: QueryCtx): Promise<DueEvent | null> {
     .query('rounds')
     .withIndex('by_remindAt', (q) => q.gte('remindAt', 0))
     .first()
+  const opening = await ctx.db
+    .query('rounds')
+    .withIndex('by_roomOpensAt', (q) => q.gte('roomOpensAt', 0))
+    .first()
+  const closing = await ctx.db
+    .query('rounds')
+    .withIndex('by_roomClosesAt', (q) => q.gte('roomClosesAt', 0))
+    .first()
+  // Listed first, so a payout deadline wins a tie (the sort keeps this order).
   const events: DueEvent[] = []
   if (due !== null) events.push({ kind: 'payoutDeadline', at: due.dueAt })
   if (group !== null) events.push({ kind: 'autoCancel', at: group.cancelsAt, groupId: group._id })
   if (round !== null) events.push({ kind: 'reminder', at: round.remindAt!, roundId: round._id })
+  if (closing !== null) events.push({ kind: 'roomClose', at: closing.roomClosesAt!, roundId: closing._id })
+  if (opening !== null) events.push({ kind: 'roomOpen', at: opening.roomOpensAt!, roundId: opening._id })
   return events.sort((a, b) => a.at - b.at)[0] ?? null
 }
 

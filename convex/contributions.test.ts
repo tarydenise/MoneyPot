@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import { charged, declineCard, deliver, payByCard, resetStripe, stripeState } from './fakeStripe.setup'
-import { DAY_MS, mountainMinuteOfDay, mountainParts } from './lib/time'
+import { DAY_MS, ROOM_MS, mountainMinuteOfDay, mountainParts } from './lib/time'
 import {
   addUser,
   contributionOf,
@@ -351,7 +351,7 @@ describe('the 2-day reminder', () => {
     expect(await remindersOf(ava)).toHaveLength(1)
   })
 
-  test('reminders and automatic cancellations run in date order', async () => {
+  test('reminders, automatic cancellations and room openings run in date order', async () => {
     const { t, ava, ben } = await demoGroup()
     await ben.as.mutation(api.groups.createWithWallet, {
       details: { name: 'Waiting', contributionCents: 1_000, frequency: 'weekly', memberCount: 3 },
@@ -362,8 +362,10 @@ describe('the 2-day reminder', () => {
     expect(items.map((n) => [n.kind, n.at])).toEqual([
       ['groupCancelled', cancelsAt],
       ['payoutAnnounced', DUE + 7 * DAY_MS],
+      ['roomOpened', DUE + 7 * DAY_MS - ROOM_MS],
       ['contributionReminder', REMINDER + 7 * DAY_MS],
       ['payoutAnnounced', DUE],
+      ['roomOpened', DUE - ROOM_MS],
       ['contributionReminder', REMINDER],
     ])
     expect(await remindersOf(ava)).toHaveLength(2)

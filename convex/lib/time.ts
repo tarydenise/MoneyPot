@@ -121,3 +121,11 @@ export function reminderAt(dueAt: number): number {
 export function requestCutoffAt(dueAt: number): number {
   return mountainToMs(addDays(mountainDate(dueAt), -1), mountainMinuteOfDay(dueAt))
 }
+
+/**
+ * SR6 (Announcement Room): the room opens 10 minutes before the payout
+ * deadline and closes 10 minutes after.
+ */
+export const ROOM_MS = 10 * MINUTE_MS
+export const roomOpensAt = (dueAt: number) => dueAt - ROOM_MS
+export const roomClosesAt = (dueAt: number) => dueAt + ROOM_MS

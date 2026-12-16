@@ -1,4 +1,5 @@
 // Shared test setup. Convex doesn't deploy files with two dots in the name.
+import presenceTest from '@convex-dev/presence/test'
 import { convexTest, type TestConvex } from 'convex-test'
 import { afterEach, expect, vi } from 'vitest'
 import { api, internal } from './_generated/api'
@@ -13,6 +14,8 @@ export type T = TestConvex<typeof schema>
 const tests: T[] = []
 export function newTest(): T {
   const t: T = convexTest(schema, modules)
+  // SR6 (Announcement Room): the joined list's component.
+  presenceTest.register(t)
   tests.push(t)
   return t
 }

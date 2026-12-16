@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { api, internal } from './_generated/api'
 import { charged, deliver, payByCard, resetStripe, stripeState } from './fakeStripe.setup'
-import { DAY_MS, mountainParts } from './lib/time'
+import { DAY_MS, ROOM_MS, mountainParts } from './lib/time'
 import {
   addUser,
   contributionOf,
@@ -120,8 +120,9 @@ describe('build check 3: the card check', () => {
     expect(log).toHaveBeenCalled()
     const without = (s: Awaited<ReturnType<typeof snapshot>>) => ({
       ...s,
-      rounds: s.rounds.map((r) => ({ ...r, remindAt: undefined })),
-      notifications: s.notifications.filter((n) => n.kind !== 'contributionReminder'),
+      // The reminder and the room opening come before the payout deadline, so they run.
+      rounds: s.rounds.map((r) => ({ ...r, remindAt: undefined, roomOpensAt: undefined, roomClosesAt: undefined })),
+      notifications: s.notifications.filter((n) => n.kind !== 'contributionReminder' && n.kind !== 'roomOpened'),
     })
     expect(without(await snapshot(t))).toEqual(without(before))
     expect((await jobsNamed(t, 'checkCardsAtDeadline')).map((j) => j.state.kind)).toEqual(['failed', 'failed'])
@@ -268,14 +269,20 @@ describe('a round never runs twice', () => {
 })
 
 describe('the scheduled job', () => {
-  test('waits for the payout deadline after the reminder, then for the next reminder', async () => {
+  test('waits for each event in turn: reminder, room opening, payout deadline, room closing', async () => {
     const { t } = await demoGroup()
     const waitingFor = async () => (await t.run(async (ctx) => ctx.db.query('scheduledJob').collect())).map((j) => j.runAt)
     await runDue(t, DUE - 2 * DAY_MS)
+    expect(await waitingFor()).toEqual([DUE - ROOM_MS])
+    await runDue(t, DUE - ROOM_MS)
     expect(await waitingFor()).toEqual([DUE])
     await runDue(t, DUE)
+    expect(await waitingFor()).toEqual([DUE + ROOM_MS])
+    await runDue(t, DUE + ROOM_MS)
     expect(await waitingFor()).toEqual([DUE + WEEK - 2 * DAY_MS])
     await runDue(t, DUE + WEEK)
+    expect(await waitingFor()).toEqual([DUE + WEEK + ROOM_MS])
+    await runDue(t, DUE + WEEK + ROOM_MS)
     expect(await waitingFor()).toEqual([])
   })
 

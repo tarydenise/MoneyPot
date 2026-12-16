@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from 'convex/react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { api } from '../../convex/_generated/api'
 import { formatDateTime, formatMoney, formatPayoutTime } from '../lib/format'
 import { BellIcon } from './Icons'
@@ -57,7 +58,16 @@ export default function NotificationBell() {
             <li key={item.id} className="flex items-start gap-2 py-3">
               <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${item.read ? '' : 'bg-gold'}`} />
               <div className="min-w-0">
-                <p className={`break-words ${item.read ? '' : 'font-semibold'}`}>{t(`notifications.${item.kind}`, textParams(item.params))}</p>
+                <p className={`break-words ${item.read ? '' : 'font-semibold'}`}>
+                  {/* SR6: the room's Join button is on the group page. */}
+                  {item.kind === 'roomOpened' ? (
+                    <Link to={`/groups/${item.params.groupId}`} onClick={() => onOpenChange(false)} className="underline">
+                      {t(`notifications.${item.kind}`, textParams(item.params))}
+                    </Link>
+                  ) : (
+                    t(`notifications.${item.kind}`, textParams(item.params))
+                  )}
+                </p>
                 <p className="text-sm text-muted">{formatDateTime(item.at)}</p>
               </div>
             </li>

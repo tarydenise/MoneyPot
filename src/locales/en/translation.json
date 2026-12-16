@@ -68,7 +68,11 @@
     "votingClosed": "Voting on this request has closed.",
     "notRequester": "Only the member who made this request can cancel it.",
     "goalTitleTooLong": "Enter a goal of up to 40 characters.",
-    "goalLocked": "Goals can't change once the group has ended."
+    "goalLocked": "Goals can't change once the group has ended.",
+    "roomClosed": "The Announcement Room isn't open.",
+    "chatInvalid": "Write 1 to 200 characters.",
+    "burstInvalid": "That emoji isn't one of the choices.",
+    "burstTooSoon": "One burst a second, please."
   },
   "dashboard": {
     "greeting": "Hi, {{name}}",
@@ -327,7 +331,8 @@
     "inviteDeclined": "{{name}} declined the invite to {{group}}.",
     "groupCancelled": "{{group}} was cancelled. Your security deposit is back in your wallet.",
     "contributionReminder": "Your {{amount}} contribution to {{group}} is due {{time}}.",
-    "payoutAnnounced": "{{name}} received the round {{round}} pot in {{group}}."
+    "payoutAnnounced": "{{name}} received the round {{round}} pot in {{group}}.",
+    "roomOpened": "The Announcement Room for {{group}} round {{round}} is open. Join before the payout!"
   },
   "invite": {
     "title": "You're invited to join",
@@ -346,6 +351,23 @@
     "toWallet": "+{{amount}} to your wallet",
     "debtsRepaid": "−{{amount}} repaid your debts",
     "close": "Close"
+  },
+  "room": {
+    "join": "Join Announcement Room",
+    "title": "Announcement Room",
+    "leave": "Leave",
+    "joinedCount": "{{count}} joined",
+    "payoutIn": "Payout in",
+    "received": "<gold>{{name}}</gold> received the pot!",
+    "you": "{{name}} (you)",
+    "joined": "joined",
+    "recipientLine": "is the round {{round}} recipient",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Add a message…",
+    "send": "Send",
+    "burstsLabel": "Emoji bursts",
+    "burst": "Send {{emoji}}",
+    "waiting": "Waiting for members to join…"
   },
   "frozen": {
     "title": "Your account is Frozen.",

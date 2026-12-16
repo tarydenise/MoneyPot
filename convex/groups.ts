@@ -16,8 +16,9 @@ import {
 } from './lib/groups'
 import { MEMBERS_MIN } from './lib/groupRules'
 import { eligibleIds, openRequestOf, voteTotals } from './lib/payoutRequests'
+import { openRoomOf } from './lib/rooms'
 import { currentRound } from './lib/rounds'
-import { requestCutoffAt } from './lib/time'
+import { requestCutoffAt, roomClosesAt, roomOpensAt } from './lib/time'
 import { scheduleNextEvent } from './lib/schedule'
 import { autopaySource, contributionStatus, depositState, frequency, groupDetails, groupStatus, moneyEntryKind } from './schema'
 
@@ -178,6 +179,9 @@ export const page = query({
       // That pot, when the caller received it, from their own money entries:
       // what went into their wallet, and what of it then repaid their debts.
       myPot: v.union(v.null(), v.object({ potCents: v.number(), debtsRepaidCents: v.number() })),
+      // SR6 (Announcement Room): the open room, otherwise the current round's
+      // room still to open. Join Announcement Room shows only while open.
+      room: v.union(v.null(), v.object({ open: v.boolean(), opensAt: v.number(), closesAt: v.number() })),
       members: v.array(
         v.object({
           id: v.id('users'),
@@ -406,6 +410,16 @@ export const page = query({
       }
     }
 
+    // SR6 (Announcement Room)
+    const now = await getNow(ctx)
+    const openRoom = await openRoomOf(ctx, groupId, now)
+    const room =
+      openRoom !== null
+        ? { open: true, opensAt: roomOpensAt(openRoom.dueAt), closesAt: openRoom.roomClosesAt! }
+        : round?.roomOpensAt !== undefined
+          ? { open: false, opensAt: round.roomOpensAt, closesAt: roomClosesAt(round.dueAt) }
+          : null
+
     const savedCards = await ctx.db
       .query('savedCards')
       .withIndex('by_user', (q) => q.eq('userId', userId))
@@ -436,6 +450,7 @@ export const page = query({
       nextPayout: toNextPayout(round),
       lastPayout: last && { roundId: last._id, round: last.number, name: await nameOf(last.recipientId), at: last.processedAt! },
       myPot,
+      room,
       members,
       canEditGoal: goalsOpen(group),
       goalCardOffered: received.has(userId),

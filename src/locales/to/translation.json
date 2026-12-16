@@ -68,7 +68,11 @@
     "votingClosed": "Kuo tāpuni ʻa e fili ki he kole ko ʻeni.",
     "notRequester": "Ko e mēmipa pē naʻá ne fai ʻa e kole ko ʻeni ʻe lava ke ne kaniseli ia.",
     "goalTitleTooLong": "Hū ha taumuʻa ʻo aʻu ki he mataʻitohi ʻe 40.",
-    "goalLocked": "ʻOku ʻikai lava ke liliu ʻa e ngaahi taumuʻa hili hono ngata ʻa e kulupu."
+    "goalLocked": "ʻOku ʻikai lava ke liliu ʻa e ngaahi taumuʻa hili hono ngata ʻa e kulupu.",
+    "roomClosed": "ʻOku ʻikai ke ava ʻa e Loki Fanongonongo.",
+    "chatInvalid": "Tohi ha mataʻitohi ʻe 1 ki he 200.",
+    "burstInvalid": "ʻOku ʻikai ko e emoji ia ʻe taha ʻo e ngaahi fili.",
+    "burstTooSoon": "Taha pē ʻi he sekoni, kātaki."
   },
   "dashboard": {
     "greeting": "Mālō e lelei, {{name}}",
@@ -327,7 +331,8 @@
     "inviteDeclined": "Naʻe fakafisi ʻa {{name}} ki he fakaafe ki he {{group}}.",
     "groupCancelled": "Naʻe kaniseli ʻa e {{group}}. Kuo foki hoʻo paʻanga maluʻi ki hoʻo kato paʻanga.",
     "contributionReminder": "Ko hoʻo konga {{amount}} ki he {{group}} ʻoku fiemaʻu ke totongi kimuʻa ʻi he {{time}}.",
-    "payoutAnnounced": "Naʻe maʻu ʻe {{name}} ʻa e kulo ʻo e takai {{round}} ʻi he {{group}}."
+    "payoutAnnounced": "Naʻe maʻu ʻe {{name}} ʻa e kulo ʻo e takai {{round}} ʻi he {{group}}.",
+    "roomOpened": "Kuo ava ʻa e Loki Fanongonongo ki he {{group}} takai {{round}}. Hū mai kimuʻa ʻi he vahe!"
   },
   "invite": {
     "title": "ʻOku fakaafeʻi koe ke ke kau ki he",
@@ -346,6 +351,23 @@
     "toWallet": "+{{amount}} ki hoʻo kato paʻanga",
     "debtsRepaid": "−{{amount}} naʻe totongi ʻaki hoʻo ngaahi moʻua",
     "close": "Tāpuni"
+  },
+  "room": {
+    "join": "Hū ki he Loki Fanongonongo",
+    "title": "Loki Fanongonongo",
+    "leave": "Mavahe",
+    "joinedCount": "Kuo hū mai ʻe toko {{count}}",
+    "payoutIn": "Vahe ʻi he",
+    "received": "Naʻe maʻu ʻe <gold>{{name}}</gold> ʻa e kulo!",
+    "you": "{{name}} (ko koe)",
+    "joined": "kuo hū mai",
+    "recipientLine": "ko e tokotaha maʻu ʻo e takai {{round}}",
+    "messageLabel": "Pōpoaki",
+    "messagePlaceholder": "Tohi ha pōpoaki…",
+    "send": "Fekau",
+    "burstsLabel": "Ngaahi emoji",
+    "burst": "Fekau {{emoji}}",
+    "waiting": "Tatali ki he kau mēmipa ke hū mai…"
   },
   "frozen": {
     "title": "Kuo lokaʻi hoʻo ʻakauni.",
