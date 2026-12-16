@@ -77,6 +77,11 @@ Announcement Room video needs `ZEGOCLOUD_APP_ID` and `ZEGOCLOUD_SERVER_SECRET` (
 - **2026-12-16: Announcement Room video.** This replaces "Announcement Room without video first." Video uses the ZEGOCLOUD Video Conference Kit. Members join at once with mic and camera off and turn them on with the kit's buttons. Camera-off members show as initials bubbles. The video tiles fill the space between the countdown and the chat. A room token comes from Convex, only for a member while the room is open, and expires when the room closes on MoneyPot's clock. If video can't start, the room works as before with picture bubbles.
 - **2026-12-16: The video kit's buttons stay in English.** The kit's own buttons (mic, camera, settings, hang up) are third-party text, like the Stripe card form, and stay in English. All of MoneyPot's own room text is translated.
 - **2026-12-16: The video kit's hang-up button.** The kit has no option to hide it, so it does the same as Leave: it ends the call for that member and goes back to the group page.
+- **2026-12-16: Announcement Room video look.**
+  - The video tiles match the room (Figure 15): no box of their own, our rounded outline, video filling each tile, and small round controls (mic, camera, hang up; on a phone also the camera flip) under the tiles.
+  - The kit's "⋯" button is hidden. It held the kit's camera and microphone settings, so the browser's default camera and microphone are used.
+  - From the reveal until the room closes, the recipient's video tile has the gold frame and a "👑 Recipient" tab, camera on or off.
+  - The chat feed takes only the height its lines need (up to the same maximum as before), so the video reaches down to the chat.
 - **2026-12-16: Goal title.** A goal title is 1–40 characters after trimming spaces, the same as a group name. A blank or spaces-only title means no goal.
 - **2026-12-16: Goal icon.** A goal always has a title and an icon. The icon picker starts on "Savings", so a member who types only a title still gets an icon.
 - **2026-12-16: Changing a goal.** A member can set, change or remove their own goal from the group page while the group is Joining or Active. Once the group is Completed or Cancelled, goals are locked. The goal card's Edit button follows the same rule.

@@ -368,6 +368,7 @@
     "burst": "Send {{emoji}}",
     "waiting": "Waiting for members to join…",
     "videoConnecting": "Connecting video…",
+    "recipientTab": "👑 Recipient",
     "videoFailed": "Video couldn't start. The room still works without it."
   },
   "frozen": {

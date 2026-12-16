@@ -14,6 +14,7 @@ import { errorKey } from '../lib/errors'
 import { formatCountdown } from '../lib/format'
 import { initialsImage } from '../lib/initials'
 import { importKit, keepKitInside } from '../lib/kitLayers'
+import { markKit } from '../lib/kitTiles'
 
 type Room = NonNullable<FunctionReturnType<typeof api.rooms.room>>
 type Message = NonNullable<FunctionReturnType<typeof api.rooms.messages>>[number]
@@ -85,6 +86,7 @@ export default function AnnouncementRoom() {
             <Countdown room={room} />
             <Video
               groupId={groupId as Id<'groups'>}
+              recipientId={room.recipient?.id ?? null}
               onLeave={() => void navigate(groupPage)}
               fallback={<Bubbles people={people} recipientId={room.recipient?.id ?? null} />}
             />
@@ -136,14 +138,27 @@ type VideoState = 'connecting' | 'live' | 'failed'
  * off; the kit's own buttons turn them on. Camera-off members show as picture
  * bubbles. The kit's chat, member list, timer, screen sharing, room details
  * and leave screen are off: ours stay. Its hang-up button does what Leave
- * does. Leaving the screen (Leave, the room closing) ends the call.
+ * does. Leaving the screen (Leave, the room closing) ends the call. The tiles
+ * are restyled to match the room (Figure 15), and the recipient's tile gets
+ * the gold frame and the recipient tab from the reveal until the room closes.
  */
-function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave: () => void; fallback: ReactNode }) {
+function Video({
+  groupId,
+  recipientId,
+  onLeave,
+  fallback,
+}: {
+  groupId: Id<'groups'>
+  recipientId: Id<'users'> | null
+  onLeave: () => void
+  fallback: ReactNode
+}) {
   const { t } = useTranslation()
   const roomToken = useAction(api.video.roomToken)
   const container = useRef<HTMLDivElement>(null)
   const layers = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<VideoState>('connecting')
+  const [roomId, setRoomId] = useState<string | null>(null)
   const leaveRef = useRef(onLeave)
   leaveRef.current = onLeave
 
@@ -156,6 +171,7 @@ function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave:
         const [{ ZegoUIKitPrebuilt }, access] = await Promise.all([importKit(), roomToken({ groupId })])
         if (ended || container.current === null || layers.current === null) return
         park = keepKitInside(layers.current)
+        setRoomId(access.roomId)
         const kitToken = ZegoUIKitPrebuilt.generateKitTokenForProduction(access.appId, access.token, access.roomId, access.userId, access.userName)
         const zp = ZegoUIKitPrebuilt.create(kitToken)
         kit = zp
@@ -177,6 +193,8 @@ function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave:
           showRoomDetailsButton: false,
           showLayoutButton: false,
           showMoreButton: false,
+          showAudioVideoSettingsButton: false,
+          showPinButton: false,
           showLeavingView: false,
           showLeaveRoomConfirmDialog: false,
           // On a phone the kit's toolbar stays shown, at the bottom of the video area, instead of popping up on a tap.
@@ -204,6 +222,28 @@ function Video({ groupId, onLeave, fallback }: { groupId: Id<'groups'>; onLeave:
       park?.()
     }
   }, [groupId, roomToken])
+
+  // Marks the kit's tiles whenever the kit changes them or the area changes size.
+  const recipientLabel = t('room.recipientTab')
+  useEffect(() => {
+    const host = container.current
+    if (host === null || roomId === null) return
+    let frame = 0
+    const update = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => markKit(host, { roomId, recipientId, recipientLabel }))
+    }
+    update()
+    const changes = new MutationObserver(update)
+    changes.observe(host, { childList: true, subtree: true })
+    const sizes = new ResizeObserver(update)
+    sizes.observe(host)
+    return () => {
+      cancelAnimationFrame(frame)
+      changes.disconnect()
+      sizes.disconnect()
+    }
+  }, [roomId, recipientId, recipientLabel])
 
   return (
     <div className="relative flex min-h-0 w-full flex-1 flex-col items-center">
@@ -340,7 +380,7 @@ function Chat({ groupId, room, messages }: { groupId: Id<'groups'>; room: Room; 
       <ol
         ref={feed}
         aria-live="polite"
-        className="room-feed-fade no-scrollbar flex h-44 flex-none flex-col gap-2 overflow-y-auto pr-14 lg:pr-32 lg:text-lg [&>li:first-child]:mt-auto"
+        className="room-feed-fade no-scrollbar flex max-h-44 flex-none flex-col gap-2 overflow-y-auto pr-14 lg:pr-32 lg:text-lg [&>li:first-child]:mt-auto"
       >
         {lines.map((line) => (
           <li key={line.id} className="flex items-start gap-2">

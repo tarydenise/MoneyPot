@@ -91,21 +91,147 @@ h3 {
 /* SR6 (Announcement Room) video: the video area is the frame for everything
    the kit places with position: fixed (its phone toolbar, pop-ups and the
    "Resume" sound prompt), so they stay inside it and never cover the chat,
-   message box or bursts. The sound prompt fills the video area, not the screen. */
+   message box or bursts. The sound prompt fills the video area, not the screen.
+
+   The kit's parts are marked with data-mp-* attributes (src/lib/kitTiles.ts)
+   and restyled here to match the room (Figure 15): no box of its own (the
+   teal background shows through), tiles in a grid with our rounded outline,
+   video filling each tile, the recipient's tile in gold with its tab, and
+   small round controls under the tiles. */
 @utility room-video {
   contain: layout paint;
   transform: translateZ(0);
-  /* The kit's phone layout (its class in kit 2.18.5, pinned in package.json):
-     the tiles scroll above its toolbar (16.27vmin tall) when they don't all fit. */
-  & .kdokPV9jgsyFtd2e8Ek2 > div:first-child {
-    overflow-y: auto;
-    scrollbar-width: none;
-    padding-bottom: 16.2666666667vmin;
-  }
   & .zg_autoplay_mask {
     position: absolute !important;
     width: 100% !important;
     height: 100% !important;
+  }
+  & [data-mp-root] {
+    display: flex !important;
+    flex-direction: column !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: transparent !important;
+  }
+  & [data-mp-fill],
+  & [data-mp-list] {
+    flex: 1 1 0 !important;
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+  & [data-mp-list] {
+    display: grid !important;
+    grid-template-columns: repeat(var(--mp-cols, 1), minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(var(--mp-rows, 1), minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+    padding-top: 2px !important;
+    @media (width >= 64rem) {
+      gap: 1.25rem !important;
+    }
+  }
+  & [data-mp-tile] {
+    position: relative !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    border: 2px solid rgb(255 255 255 / 0.15) !important;
+    border-radius: 1rem !important;
+    background-color: rgb(255 255 255 / 0.05) !important;
+    @media (width >= 64rem) {
+      border-radius: 1.5rem !important;
+    }
+  }
+  & [data-mp-tile] * {
+    background-color: transparent !important;
+  }
+  & [data-mp-tile] video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
+  & [data-mp-tile] [id^='zg-rtc-player'],
+  & [data-mp-tile] > div:first-child {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  & [data-mp-recipient] {
+    border-color: var(--color-gold) !important;
+    box-shadow: 0 0 1rem rgb(247 201 94 / 0.35) !important;
+  }
+  & [data-mp-recipient]::after {
+    content: attr(data-mp-recipient);
+    position: absolute;
+    top: 0;
+    left: 50%;
+    z-index: 5;
+    translate: -50% 0;
+    padding: 0.15rem 0.75rem 0.25rem;
+    border-radius: 0 0 0.75rem 0.75rem;
+    background: var(--color-gold);
+    color: var(--color-teal-dark);
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+    @media (width >= 64rem) {
+      font-size: 1rem;
+    }
+  }
+  & [data-mp-footer] {
+    position: static !important;
+    flex: none !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 0.75rem !important;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0.5rem 0 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  & #ZegoRoomFooterMiddle {
+    display: flex !important;
+    gap: 0.75rem !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  & #ZegoRoomFooterLeft,
+  & #ZegoRoomFooterRight,
+  & #ZegoRoomMoreButton,
+  & #ZegoRoomCssMobileMore {
+    display: none !important;
+  }
+  & #ZegoRoomMicButton,
+  & #ZegoRoomCameraButton,
+  & #ZegoRoomLeaveButton,
+  & [data-mp-footer] > a {
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 9999px !important;
+    background-color: rgb(255 255 255 / 0.1) !important;
+    background-size: 1.5rem 1.5rem !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+  }
+  & #ZegoRoomLeaveButton,
+  & #ZegoRoomMobileLeaveButton {
+    background-color: #e8543b !important;
   }
 }
 /* A scroll area with no visible scrollbar; it still scrolls. */
